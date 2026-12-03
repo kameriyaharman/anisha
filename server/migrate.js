@@ -44,7 +44,7 @@ async function seed() {
       const sid = await insert('services', {
         category_id: cid, slug: s.slug, name_en: s.name_en, name_hi: s.name_hi, name_or: s.name_or,
         tagline: s.tagline || null,
-        about: s.about || `Get expert help with ${s.name_en.toLowerCase()} — we tell you exactly what is needed, prepare and file it, and keep you updated until completion.`,
+        about: s.about || `Get expert help with ${s.name_en} — we tell you exactly what is needed, prepare and file it, and keep you updated until completion.`,
         eligibility: s.eligibility || null, rate_text: s.rate_text || null, amount_text: s.amount_text || null, who_can_apply: s.who_can_apply || null,
         fee: s.fee, fee_mrp: s.fee_mrp, gst_pct: 18, govt_fee_text: s.govt_fee_text || null,
         processing_time: s.processing_time || (c.slug === 'loans' ? 'Lender-dependent' : c.slug === 'insurance' ? 'Same day quote' : '3–7 working days'),
