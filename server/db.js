@@ -3,6 +3,10 @@ const mysql = require('mysql2/promise');
 function config() {
   const url = process.env.DATABASE_URL || process.env.MYSQL_URL;
   const base = { waitForConnections: true, connectionLimit: 10, dateStrings: true, charset: 'utf8mb4', timezone: '+05:30', supportBigNumbers: true, decimalNumbers: true };
+  // Railway's private network (*.railway.internal) is an encrypted internal link, so
+  // fetching MySQL 8's RSA key there is acceptable; elsewhere it stays off unless opted in.
+  const privateNet = (url || process.env.MYSQLHOST || '').includes('.railway.internal');
+  if (privateNet || process.env.DB_ALLOW_PUBLIC_KEY === 'true') base.allowPublicKeyRetrieval = true;
   if (url) return { uri: url, ...base };
   return {
     host: process.env.DB_HOST || process.env.MYSQLHOST || '127.0.0.1',
