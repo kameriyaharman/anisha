@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "ANISHA ONE",
+    "slug": "anisha-one",
+    "scheme": "anishaone",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "in.anishaone.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Take a photo of your documents to upload them for your application.",
+        "NSPhotoLibraryUsageDescription": "Choose a document photo to upload for your application."
+      }
+    },
+    "android": {
+      "package": "in.anishaone.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#1B2160",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": ["CAMERA"],
+      "blockedPermissions": ["android.permission.READ_CONTACTS", "android.permission.READ_CALL_LOG", "android.permission.RECORD_AUDIO"]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "name": "ANISHA ONE",
+      "themeColor": "#1B2160"
+    },
+    "plugins": [
+      ["expo-image-picker", { "cameraPermission": "Take a photo of your documents to upload them for your application.", "microphonePermission": false }]
+    ],
+    "experiments": {
+      "baseUrl": "/app"
+    },
+    "extra": {
+      "apiUrl": "https://anisha-web-production.up.railway.app"
+    }
+  }
+}

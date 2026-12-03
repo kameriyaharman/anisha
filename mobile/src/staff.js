@@ -1,0 +1,246 @@
+import React, { useEffect, useState, useCallback } from 'react';
+import { View, Text, TouchableOpacity, Linking, Alert, Platform } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
+import { api, upload, saveToken, inr, fdate } from './api';
+import { C, s, Btn, Field, Select, Check, Card, Header, Badge, Screen, Empty, Loading, ErrorText, Row, TabBar, Logo, Brand } from './ui';
+
+const STATUSES = ['Request Received', 'Under Review', 'Documents Required', 'Partner Assigned', 'Processing', 'Completed', 'Rejected', 'Cancelled'];
+const notify = (m) => (Platform.OS === 'web' ? window.alert(m) : Alert.alert('ANISHA ONE', m));
+const StaffTag = () => <View style={{ backgroundColor: C.gold, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 }}><Text style={{ color: C.navy, fontWeight: '900', fontSize: 11 }}>STAFF</Text></View>;
+
+export function StaffLogin({ nav, onLogin }) {
+  const [login, setLogin] = useState(''); const [password, setPassword] = useState('');
+  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true); setErr('');
+    try { const r = await api('/auth/staff/login', { method: 'POST', body: { login, password } }); await saveToken('staff', r.token); onLogin(r.user); } catch (e) { setErr(e.message); }
+    setBusy(false);
+  };
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <Header title="" onBack={nav.pop} />
+      <Screen>
+        <View style={{ alignItems: 'center', marginTop: 20 }}><Logo size={64} /><View style={{ height: 8 }} /><Brand /><Text style={s.muted}>All Financial & Business Services in One App</Text></View>
+        <Text style={{ fontSize: 20, fontWeight: '900', textAlign: 'center', color: C.navy, marginTop: 26 }}>Staff Login</Text>
+        <Text style={[s.muted, { textAlign: 'center' }]}>Account created by Admin</Text>
+        <Field label="Staff ID / mobile" value={login} onChangeText={setLogin} autoCapitalize="characters" placeholder="STF-014" />
+        <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry placeholder="••••••" />
+        <ErrorText text={err} />
+        <Btn title="Login" onPress={go} loading={busy} style={{ marginTop: 18 }} />
+        <Text style={[s.muted, { textAlign: 'center', marginTop: 10 }]}>Session auto-expires · login logged</Text>
+      </Screen>
+    </View>
+  );
+}
+
+export function StaffMain({ nav, user, onLogout }) {
+  const [tab, setTab] = useState('dash');
+  const tabs = [['dash', '📊', 'Dashboard'], ['assigned', '📂', 'Assigned'], ['follow', '⏰', 'Follow-ups'], ['report', '📝', 'Report'], ['profile', '👤', 'Profile']];
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <View style={{ flex: 1 }}>
+        {tab === 'dash' && <Dash nav={nav} user={user} />}
+        {tab === 'assigned' && <Assigned nav={nav} />}
+        {tab === 'follow' && <Followups nav={nav} />}
+        {tab === 'report' && <Report user={user} />}
+        {tab === 'profile' && <StaffProfile onLogout={onLogout} />}
+      </View>
+      <TabBar tabs={tabs} cur={tab} onChange={setTab} />
+    </View>
+  );
+}
+
+function Dash({ nav, user }) {
+  const [d, setD] = useState(null);
+  useEffect(() => { api('/staff/dashboard').then(setD).catch((e) => notify(e.message)); }, []);
+  const tiles = d ? [['Assigned leads', d.assigned, C.navy], ['New applications', d.new_apps, C.gold], ['Pending documents', d.pending_docs, C.red], ['Follow-up today', d.followups_today, C.blue], ['Completed cases', d.completed, C.green], ['This month', d.completed_month, C.green]] : [];
+  return (
+    <View style={{ flex: 1 }}>
+      <Header title={`Dashboard · ${user.name}`} right={<StaffTag />} />
+      {!d ? <Loading /> : (
+        <Screen>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5 }}>
+            {tiles.map(([l, v, c]) => <View key={l} style={{ width: '50%', padding: 5 }}><View style={[s.card, { marginBottom: 0 }]}><Text style={s.muted}>{l}</Text><Text style={{ fontSize: 26, fontWeight: '900', color: c }}>{v}</Text></View></View>)}
+          </View>
+          <Text style={[s.h2, { marginTop: 16 }]}>Today</Text>
+          {d.today.map((f) => <Card key={f.id} onPress={() => f.application_id && nav.push('StaffApp', { id: f.application_id })}><Text style={{ fontWeight: '700' }}>{f.customer_name || 'Customer'} — {f.note}</Text><Text style={s.muted}>{fdate(f.due_at, true)}</Text></Card>)}
+          {!d.today.length ? <Empty text="No follow-ups due today" /> : null}
+        </Screen>
+      )}
+    </View>
+  );
+}
+
+function Assigned({ nav }) {
+  const [q, setQ] = useState(''); const [list, setList] = useState(null);
+  const load = useCallback(() => api('/staff/applications?q=' + encodeURIComponent(q)).then(setList).catch(() => setList([])), [q]);
+  useEffect(() => { load(); }, []);
+  return (
+    <View style={{ flex: 1 }}>
+      <Header title="Assigned applications" right={<StaffTag />} />
+      <Screen>
+        <Field value={q} onChangeText={setQ} onSubmitEditing={load} placeholder="🔍 App ID / name" returnKeyType="search" style={{ marginTop: 0 }} />
+        <View style={{ height: 10 }} />
+        {!list ? <Loading /> : list.map((a) => (
+          <Card key={a.id} onPress={() => nav.push('StaffApp', { id: a.id })}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ fontWeight: '800' }}>{a.app_no}</Text><Badge text={a.status} /></View>
+            <Text style={s.muted}>{a.customer_name} · {a.service_name}{a.amount ? ' · ' + inr(a.amount) : ''}</Text>
+          </Card>
+        ))}
+        {list && !list.length ? <Empty text="No applications assigned" /> : null}
+        <Text style={[s.muted, { textAlign: 'center' }]}>You see only customers assigned to you</Text>
+      </Screen>
+    </View>
+  );
+}
+
+export function StaffApp({ nav, params }) {
+  const [a, setA] = useState(null);
+  const [st, setSt] = useState(''); const [remark, setRemark] = useState(''); const [internal, setInternal] = useState(''); const [pending, setPending] = useState(''); const [notifyC, setNotifyC] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => api('/staff/applications/' + params.id).then((x) => { setA(x); setSt(x.status); setRemark(x.customer_remark || ''); setPending((x.pending_docs || []).join(', ')); }).catch((e) => notify(e.message)), [params.id]);
+  useEffect(() => { load(); }, [load]);
+  if (!a) return <View style={{ flex: 1 }}><Header title="" onBack={nav.pop} /><Loading /></View>;
+  const contact = (ch, url) => { api(`/staff/applications/${a.id}/contact`, { method: 'POST', body: { channel: ch } }).catch(() => {}); Linking.openURL(url); };
+  const verify = async (id, status) => { await api(`/staff/documents/${id}/verify`, { method: 'POST', body: { status, remark: status === 'Rejected' ? 'unclear — please upload a clear copy' : null } }); load(); };
+  const save = async () => {
+    setBusy(true);
+    try { await api(`/staff/applications/${a.id}/status`, { method: 'POST', body: { status: st, remark, internal_note: internal, notify: notifyC, pending_docs: pending.split(',').map((x) => x.trim()).filter(Boolean) } }); notify('Update saved ✓'); setInternal(''); load(); } catch (e) { notify(e.message); }
+    setBusy(false);
+  };
+  const staffUpload = async () => {
+    const r = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*'] });
+    if (r.canceled) return;
+    try { await upload(`/staff/applications/${a.id}/documents`, r.assets[0], { doc_type: 'Document (staff)' }); notify('Uploaded ✓'); load(); } catch (e) { notify(e.message); }
+  };
+  const docsReq = Array.from(new Set([...(a.service_documents || []), ...(a.pending_docs || [])]));
+  return (
+    <View style={{ flex: 1 }}>
+      <Header title={`Customer · ${a.customer_name}`} onBack={nav.pop} right={<StaffTag />} />
+      <Screen>
+        <Card>
+          <Row k="Customer ID" v={a.customer_code} /><Row k="Mobile" v={a.customer_mobile} /><Row k="District" v={a.customer_district || '—'} /><Row k="Language" v={(a.customer_language || '').toUpperCase()} />
+          <Row k="Application" v={`${a.app_no.slice(-6)} · ${a.service_name}`} />{a.amount ? <Row k="Amount" v={inr(a.amount)} /> : null}
+          {Object.entries(a.form_data || {}).filter(([, v]) => v !== '' && v != null).map(([k, v]) => <Row key={k} k={a.form_labels[k] || k} v={String(v === true ? 'Yes' : v)} />)}
+          {a.partner_name ? <Row k="Partner" v={a.partner_name} /> : null}
+        </Card>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Btn title="📞 Call" kind="navy" style={{ flex: 1 }} onPress={() => contact('call', `tel:${a.customer_mobile}`)} />
+          <Btn title="💬 WhatsApp" kind="wa" style={{ flex: 1 }} onPress={() => contact('whatsapp', `https://wa.me/91${a.customer_mobile}`)} />
+          <Btn title="✉ Email" kind="light" style={{ flex: 1 }} disabled={!a.customer_email} onPress={() => contact('email', `mailto:${a.customer_email}`)} />
+        </View>
+        <Text style={[s.muted, { textAlign: 'center', marginVertical: 6 }]}>call / WhatsApp logged</Text>
+
+        <Text style={s.h2}>Document verification</Text>
+        {docsReq.filter((d) => !a.documents.find((x) => x.doc_type === d)).map((d) => <Card key={d} style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ fontWeight: '700' }}>📄 {d}</Text><Badge text="Missing" /></Card>)}
+        {a.documents.map((d) => (
+          <Card key={d.id}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ fontWeight: '700', flex: 1 }}>📄 {d.doc_type}</Text><Badge text={d.status} /></View>
+            <Text style={s.muted}>{d.original_name}{d.remark ? ' · ' + d.remark : ''}</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn title="✓ Verify" kind="green" small style={{ flex: 1 }} onPress={() => verify(d.id, 'Verified')} /><Btn title="✗ Reject" kind="red" small style={{ flex: 1 }} onPress={() => verify(d.id, 'Rejected')} /></View>
+          </Card>
+        ))}
+        <Btn title="⬆ Upload document (staff)" kind="light" onPress={staffUpload} />
+
+        <Card style={{ marginTop: 14 }}>
+          <Text style={s.h2}>Update application</Text>
+          <Select label="Change status" value={st} onChange={setSt} options={STATUSES} />
+          <Field label="Remark (visible to customer)" value={remark} onChangeText={setRemark} multiline />
+          <Field label="Pending documents (comma separated)" value={pending} onChangeText={setPending} />
+          <Field label="Internal note" value={internal} onChangeText={setInternal} multiline />
+          <Check value={notifyC} onChange={setNotifyC} label="Notify customer (push + SMS)" />
+          <Btn title="Save update" onPress={save} loading={busy} style={{ marginTop: 14 }} />
+        </Card>
+        <Btn title="⏰ Add follow-up" kind="ghost" onPress={() => nav.push('AddFollowup', { a })} />
+        <Text style={[s.h2, { marginTop: 16 }]}>History</Text>
+        {a.history.map((h, i) => <Text key={i} style={{ marginBottom: 6, fontSize: 13 }}><Text style={{ fontWeight: '800' }}>{fdate(h.created_at, true)}</Text> · {h.status}{h.remark ? ' — ' + h.remark : ''}{h.internal_note ? `\n   🔒 ${h.internal_note}` : ''}</Text>)}
+      </Screen>
+    </View>
+  );
+}
+
+export function AddFollowup({ nav, params }) {
+  const t = new Date(Date.now() + 3600e3);
+  const [date, setDate] = useState(t.toISOString().slice(0, 10)); const [time, setTime] = useState(String(t.getHours()).padStart(2, '0') + ':00');
+  const [note, setNote] = useState(''); const [kind, setKind] = useState('call');
+  const save = async () => { try { await api('/staff/followups', { method: 'POST', body: { application_id: params.a.id, note, kind, due_at: `${date}T${time}:00` } }); notify('Reminder set ✓'); nav.pop(); } catch (e) { notify(e.message); } };
+  return (
+    <View style={{ flex: 1 }}><Header title="Add follow-up" onBack={nav.pop} />
+      <Screen>
+        <Text style={s.muted}>{params.a.customer_name} · {params.a.app_no}</Text>
+        <Select label="Type" value={kind} onChange={setKind} options={[['call', '📞 Call'], ['document', '📄 Document'], ['lender', '🏦 Lender'], ['visit', '📍 Visit']]} />
+        <Field label="Date (YYYY-MM-DD)" value={date} onChangeText={setDate} /><Field label="Time (HH:MM)" value={time} onChangeText={setTime} />
+        <Field label="Note" value={note} onChangeText={setNote} placeholder="Call after review" />
+        <Btn title="+ Set reminder" onPress={save} style={{ marginTop: 16 }} />
+      </Screen>
+    </View>
+  );
+}
+
+function Followups({ nav }) {
+  const [list, setList] = useState(null);
+  const load = () => api('/staff/followups').then(setList).catch(() => setList([]));
+  useEffect(() => { load(); }, []);
+  const ic = { call: '📞', document: '📄', lender: '🏦', visit: '📍' };
+  return (
+    <View style={{ flex: 1 }}>
+      <Header title="Follow-up reminders" right={<StaffTag />} />
+      {!list ? <Loading /> : <Screen>
+        {list.map((f) => (
+          <Card key={f.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Text style={{ fontWeight: '900', color: C.navy, width: 66 }}>{fdate(f.due_at, true).split(', ')[1]}{'\n'}<Text style={[s.muted, { fontSize: 11 }]}>{fdate(f.due_at).slice(0, 6)}</Text></Text>
+            <TouchableOpacity style={{ flex: 1 }} onPress={() => f.application_id && nav.push('StaffApp', { id: f.application_id })}><Text style={{ fontWeight: '800' }}>{f.customer_name || '—'}</Text><Text style={s.muted}>{f.note}</Text></TouchableOpacity>
+            <Text style={{ fontSize: 18 }}>{ic[f.kind] || '⏰'}</Text>
+            <Btn title="Done" small kind="light" onPress={async () => { await api(`/staff/followups/${f.id}/done`, { method: 'POST' }); load(); }} />
+          </Card>
+        ))}
+        {!list.length ? <Empty text="No pending follow-ups. Add one from an application." /> : null}
+      </Screen>}
+    </View>
+  );
+}
+
+function Report({ user }) {
+  const [r, setR] = useState(null);
+  const [f, setF] = useState({ calls: '0', docs_verified: '0', status_updates: '0', completed: '0', summary: '', issues: '' });
+  useEffect(() => {
+    api('/staff/report/today').then((x) => {
+      setR(x); const src = x.saved || x.auto;
+      setF({ calls: String(src.calls || 0), docs_verified: String(src.docs_verified || 0), status_updates: String(src.status_updates || 0), completed: String(src.completed || 0), summary: (x.saved && x.saved.summary) || '', issues: (x.saved && x.saved.issues) || '' });
+    }).catch(() => setR({}));
+  }, []);
+  const set = (k) => (v) => setF({ ...f, [k]: v });
+  if (!r) return <Loading />;
+  return (
+    <View style={{ flex: 1 }}>
+      <Header title="Daily work report" right={<StaffTag />} />
+      <Screen>
+        <Text style={s.muted}>{fdate(new Date())} · {user.name} {r.saved ? '· submitted ✓' : ''}</Text>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {[['calls', 'Calls made'], ['docs_verified', 'Docs verified']].map(([k, l]) => <Field key={k} style={{ flex: 1 }} label={l} value={f[k]} onChangeText={set(k)} keyboardType="number-pad" />)}
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {[['status_updates', 'Status updates'], ['completed', 'Completed']].map(([k, l]) => <Field key={k} style={{ flex: 1 }} label={l} value={f[k]} onChangeText={set(k)} keyboardType="number-pad" />)}
+        </View>
+        <Field label="Work summary" value={f.summary} onChangeText={set('summary')} multiline />
+        <Field label="Issues" value={f.issues} onChangeText={set('issues')} multiline />
+        <Btn title="Submit report" style={{ marginTop: 16 }} onPress={async () => { try { await api('/staff/report', { method: 'POST', body: f }); notify('Report submitted ✓'); } catch (e) { notify(e.message); } }} />
+      </Screen>
+    </View>
+  );
+}
+
+function StaffProfile({ onLogout }) {
+  const [me, setMe] = useState(null);
+  useEffect(() => { api('/staff/me').then(setMe).catch(() => {}); }, []);
+  return (
+    <View style={{ flex: 1 }}>
+      <Header title="Profile" right={<StaffTag />} />
+      {!me ? <Loading /> : <Screen>
+        <Card><Row k="Staff ID" v={me.code} /><Row k="Name" v={me.name} /><Row k="Mobile" v={me.mobile} /><Row k="Role" v={me.role === 'teamlead' ? 'Team lead' : 'Staff'} /><Row k="Department" v={me.department || '—'} /><Row k="Services" v={me.services_handled || '—'} /></Card>
+        <Btn title="🚪 Logout" kind="red" onPress={onLogout} />
+      </Screen>}
+    </View>
+  );
+}
