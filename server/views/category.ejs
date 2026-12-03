@@ -1,0 +1,58 @@
+<%- include('partials/header') %>
+<% var isLoans = cats.length===1 && cats[0].slug==='loans'; %>
+<div class="pagehead"><div class="wrap">
+  <div class="crumb"><a href="/">Home</a> › Services › <%= crumb %></div>
+  <h1><%= heading %></h1><p><%= sub %></p>
+</div></div>
+<section class="blk"><div class="wrap <%= isLoans ? 'layout' : '' %>">
+  <div>
+  <% if (isLoans) { %>
+    <div class="filters" id="filters">
+      <button class="on" data-f="">All loans</button><button data-f="salaried">For salaried</button><button data-f="business">For business</button><button data-f="secured">Secured</button><button data-f="unsecured">Unsecured</button>
+    </div>
+    <div class="grid3" id="prods">
+      <% cats[0].services.forEach(function(s){ %>
+      <div class="card prod" data-tags="<%= s.tags || '' %>">
+        <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><h3><%= s.name_en %></h3><span class="rate"><%= s.rate_text %></span></div>
+        <div class="kv"><b>Amount:</b> <%= s.amount_text %></div>
+        <div class="kv"><b>Who can apply:</b> <%= s.who_can_apply %></div>
+        <div class="act"><a class="btn btn-red btn-sm" href="/apply/<%= s.slug %>">Apply now</a><a class="btn btn-light btn-sm" href="/<%= s.slug %>">Check eligibility</a></div>
+      </div>
+      <% }) %>
+    </div>
+    <div class="card cb" style="margin-top:20px">
+      <h3>General documents for loans</h3>
+      <ul class="ticks grid2" style="margin-top:8px"><li>PAN &amp; Aadhaar</li><li>3–6 months bank statement</li><li>Salary slips / ITR (2 yrs)</li><li>Address proof</li><li>Photo</li><li>Business proof (GST / Udyam) for business loans</li></ul>
+    </div>
+    <div class="band" style="margin-top:20px;background:var(--navy)"><div><h3>Low CIBIL score?</h3><p style="color:#cfd4f3">Get a free CIBIL check and improvement plan before you apply — avoid rejections that lower your score further.</p></div><a class="btn btn-yellow" href="/apply/cibil-check">Check CIBIL free</a></div>
+    <p class="small muted" style="margin-top:14px">Approval, interest rate &amp; sanction are decided by the lender. No guaranteed approval. Rates shown are indicative starting rates.</p>
+  <% } else { %>
+    <% cats.forEach(function(c){ %>
+      <% if (cats.length>1) { %><h2 style="margin-top:10px;display:flex;align-items:center;gap:10px"><img src="/static/img/<%= c.icon %>.png" alt="" style="width:36px"><%= c.name_en %></h2><% } %>
+      <div class="grid3" style="margin-bottom:28px">
+      <% c.services.forEach(function(s){ %>
+        <div class="card prod">
+          <h3><%= s.name_en %></h3>
+          <div class="kv"><%= s.tagline || ('Expert-handled · ' + (s.processing_time || '')) %></div>
+          <% if (Number(s.fee) > 0) { %><div><b style="font-size:20px;color:var(--navy)">₹<%= Number(s.fee).toLocaleString('en-IN') %></b><% if (Number(s.fee_mrp) > Number(s.fee)) { %> <s class="muted">₹<%= Number(s.fee_mrp).toLocaleString('en-IN') %></s><% } %> <span class="small muted">+ GST</span></div><% } else if (s.rate_text) { %><div class="rate"><%= s.rate_text %></div><% } else { %><div class="rate">Free assistance</div><% } %>
+          <div class="act"><a class="btn btn-red btn-sm" href="/apply/<%= s.slug %>">Apply now</a><a class="btn btn-light btn-sm" href="/<%= s.slug %>">Details</a></div>
+        </div>
+      <% }) %>
+      </div>
+    <% }) %>
+  <% } %>
+  </div>
+  <% if (isLoans) { %>
+  <aside class="sticky">
+    <div class="card cb">
+      <h3>Quick eligibility check</h3>
+      <label>Monthly income (₹)</label><input id="elInc" type="number" value="45000">
+      <label>Existing EMI (₹)</label><input id="elEmi" type="number" value="5000">
+      <div class="okbox" style="margin-top:14px">You may get up to <b id="elOut">₹18.5 Lakh</b></div>
+      <div class="small muted" style="margin-top:6px">Indicative only — final amount depends on lender, CIBIL &amp; tenure.</div>
+      <a class="btn btn-red btn-block" style="margin-top:12px" href="/apply/personal-loan">Apply now →</a>
+    </div>
+  </aside>
+  <% } %>
+</div></section>
+<%- include('partials/footer') %>

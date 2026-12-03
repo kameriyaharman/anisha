@@ -1,0 +1,253 @@
+// Seed catalog — categories, services, dynamic form fields and documents.
+// Admin can edit all of this later from Admin → Services & Forms.
+
+const categories = [
+  { slug: 'loans', name_en: 'Loan Services', name_hi: 'ऋण', name_or: 'ଋଣ', icon: 'cat-loans', color: '#1565c0', description: 'Compare offers from 30+ banks & NBFCs · doorstep document pickup · no hidden charges' },
+  { slug: 'insurance', name_en: 'Insurance Services', name_hi: 'बीमा', name_or: 'ବୀମା', icon: 'cat-insurance', color: '#e8701a', description: 'Motor, health and life insurance through authorized insurance partners.' },
+  { slug: 'tax', name_en: 'Income Tax & Taxation', name_hi: 'टैक्स और ITR', name_or: 'ଟିକସ ଓ ITR', icon: 'cat-tax', color: '#1e2a78', description: 'ITR filing, PAN, TAN, TDS and tax planning by eligible professionals.' },
+  { slug: 'gst', name_en: 'GST Services', name_hi: 'GST सेवाएं', name_or: 'GST ସେବା', icon: 'cat-gst', color: '#1b7a3a', description: 'GST registration, monthly returns, amendments, cancellation and notices.' },
+  { slug: 'business', name_en: 'Business Registration', name_hi: 'बिज़नेस रजिस्ट्रेशन', name_or: 'ବ୍ୟବସାୟ ପଞ୍ଜୀକରଣ', icon: 'cat-business', color: '#6a1b9a', description: 'Udyam, FSSAI, shop & establishment, partnership, LLP and company registration.' },
+  { slug: 'banking', name_en: 'Banking Services', name_hi: 'बैंकिंग सेवाएं', name_or: 'ବ୍ୟାଙ୍କିଙ୍ଗ ସେବା', icon: 'cat-banking', color: '#00838f', description: 'Account opening, bank statements and CIBIL score help.' },
+  { slug: 'accounting', name_en: 'Accounting & Compliance', name_hi: 'अकाउंटिंग और कंप्लायंस', name_or: 'ହିସାବ ଓ ଅନୁପାଳନ', icon: 'cat-accounting', color: '#8d6e0f', description: 'Bookkeeping, accounts, balance sheet, P&L, project and CMA reports.' },
+  { slug: 'property', name_en: 'Property Services', name_hi: 'प्रॉपर्टी सेवाएं', name_or: 'ସମ୍ପତ୍ତି ସେବା', icon: 'cat-property', color: '#1e2a78', description: 'Buy, sell and verify property. RERA followed where applicable.' },
+  { slug: 'documentation', name_en: 'Documentation', name_hi: 'डॉक्यूमेंटेशन', name_or: 'ଦଲିଲ ସେବା', icon: 'cat-property', color: '#37474f', description: 'Agreements, affidavits and document verification by qualified legal professionals.' },
+  { slug: 'investment', name_en: 'Investment Services', name_hi: 'निवेश सेवाएं', name_or: 'ନିବେଶ ସେବା', icon: 'cat-investment', color: '#ad1457', description: 'Mutual fund distribution (AMFI registered) and financial planning education.' },
+  { slug: 'consultancy', name_en: 'Financial & Business Consultancy', name_hi: 'वित्तीय परामर्श', name_or: 'ଆର୍ଥିକ ପରାମର୍ଶ', icon: 'cat-investment', color: '#4527a0', description: 'Business setup, MSME, loan and growth consultancy with expert consultants.' },
+];
+
+const F = (field_key, label, type = 'text', extra = {}) => ({ field_key, label, type, ...extra });
+
+const fieldSets = {
+  loans: [
+    F('employment_type', 'Employment / business type', 'dropdown', { required: 1, options: ['Salaried', 'Self-employed professional', 'Business owner'] }),
+    F('monthly_income', 'Monthly income', 'amount', { required: 1 }),
+    F('loan_amount', 'Loan amount required', 'amount', { required: 1 }),
+    F('existing_emi', 'Existing EMI', 'amount'),
+    F('business_vintage', 'Business vintage (years)', 'number', { condition_text: 'if business' }),
+    F('property_details', 'Property details', 'textarea', { condition_text: 'if LAP / mortgage' }),
+    F('pin', 'PIN code', 'text', { required: 1 }),
+  ],
+  insurance: [
+    F('vehicle_no', 'Vehicle registration no.', 'text', { condition_text: 'motor only' }),
+    F('existing_insurer', 'Existing insurer', 'text'),
+    F('existing_policy_no', 'Existing policy no.', 'text'),
+    F('policy_expiry', 'Policy expiry date', 'date'),
+    F('insurance_type', 'Insurance type', 'dropdown', { required: 1, options: ['Comprehensive', 'Third party', 'Own damage', 'Individual', 'Family floater', 'Term'] }),
+    F('members', 'Members to cover / age', 'text', { condition_text: 'health / life' }),
+  ],
+  tax: [
+    F('pan', 'PAN', 'text', { required: 1 }),
+    F('assessment_year', 'Assessment year', 'dropdown', { required: 1, options: ['AY 2026-27', 'AY 2027-28', 'AY 2025-26'] }),
+    F('income_category', 'Income category', 'dropdown', { required: 1, options: ['Salary', 'Business / profession', 'Capital gains', 'Other'] }),
+    F('annual_income', 'Approx. annual income', 'amount'),
+    F('has_form16', 'Do you have Form 16?', 'dropdown', { options: ['Yes', 'No'] }),
+  ],
+  gst: [
+    F('business_name', 'Business name', 'text', { required: 1 }),
+    F('constitution', 'Constitution', 'dropdown', { required: 1, options: ['Proprietorship', 'Partnership', 'LLP', 'Private Limited'] }),
+    F('pan', 'PAN of business / owner', 'text', { required: 1 }),
+    F('state', 'State', 'text', { required: 1 }),
+    F('nature_of_business', 'Nature of business', 'text'),
+    F('gstin', 'GSTIN (if already registered)', 'text'),
+  ],
+  business: [
+    F('proposed_name', 'Proposed / business name', 'text', { required: 1 }),
+    F('activity', 'Business activity', 'text', { required: 1 }),
+    F('constitution', 'Constitution', 'dropdown', { options: ['Proprietorship', 'Partnership', 'LLP', 'Private Limited'] }),
+    F('partners_count', 'No. of partners / directors', 'number'),
+    F('address', 'Business address', 'textarea'),
+  ],
+  banking: [
+    F('account_type', 'Requirement', 'text', { required: 1 }),
+    F('bank_preference', 'Preferred bank', 'text'),
+    F('notes', 'Details', 'textarea'),
+  ],
+  accounting: [
+    F('business_name', 'Business name', 'text', { required: 1 }),
+    F('turnover', 'Annual turnover', 'amount'),
+    F('period', 'Period / financial year', 'text'),
+    F('notes', 'Requirement details', 'textarea'),
+  ],
+  property: [
+    F('buy_sell', 'Buy / sell', 'dropdown', { required: 1, options: ['Buy', 'Sell', 'Verify documents'] }),
+    F('property_type', 'Property type', 'dropdown', { options: ['Plot', 'House / flat', 'Commercial'] }),
+    F('location', 'Location', 'text', { required: 1 }),
+    F('budget', 'Budget', 'amount'),
+    F('land_area', 'Land / built-up area', 'text'),
+  ],
+  documentation: [
+    F('document_type', 'Document type', 'text', { required: 1 }),
+    F('parties', 'Parties involved', 'text'),
+    F('details', 'Property / business details', 'textarea'),
+  ],
+  investment: [
+    F('goal', 'Goal', 'dropdown', { required: 1, options: ['Wealth creation', 'Retirement', 'Child education', 'Tax saving'] }),
+    F('horizon', 'Investment horizon', 'dropdown', { options: ['< 3 years', '3–5 years', '5–10 years', '10+ years'] }),
+    F('monthly_amount', 'Monthly amount', 'amount'),
+    F('consent', 'I consent to be contacted by an AMFI-registered distributor', 'checkbox', { required: 1 }),
+  ],
+  consultancy: [
+    F('business_type', 'Business type', 'text', { required: 1 }),
+    F('requirement', 'Requirement', 'textarea', { required: 1 }),
+    F('preferred_date', 'Preferred date', 'date'),
+  ],
+};
+
+const docSets = {
+  loans: ['PAN card', 'Address proof', 'Income proof', 'Bank statement (6 months)'],
+  insurance: ['RC copy', 'Previous policy', 'ID proof'],
+  tax: ['PAN card', 'Form 16', 'Bank interest certificate', 'Investment proofs'],
+  gst: ['PAN card', 'Aadhaar card (front & back)', 'Passport size photo', 'Electricity bill (business address)', 'Cancelled cheque / bank statement'],
+  business: ['ID proof of partners / directors', 'Address proof', 'Office address proof', 'Passport size photo'],
+  banking: ['PAN card', 'Aadhaar card', 'Passport size photo'],
+  accounting: ['Bank statements', 'Sales & purchase bills', 'Previous year financials'],
+  property: ['Property papers', 'ID proof'],
+  documentation: ['ID proof of parties', 'Property / business papers'],
+  investment: ['KYC (PAN, Aadhaar)'],
+  consultancy: ['Business documents (as needed)'],
+};
+
+const compliance = {
+  loans: 'Approval, interest rate & sanction are decided by the lender. No guaranteed approval.',
+  insurance: 'Quote & policy issued only through authorized insurance partner.',
+  tax: 'Filed through eligible & authorized professionals.',
+  business: 'Handled by qualified professionals where required.',
+  property: 'RERA followed where applicable.',
+  documentation: 'Legal work done by qualified legal professionals.',
+  investment: 'MF distribution through NISM / AMFI registered distributor. Advice under SEBI framework only.',
+};
+
+// [slug, name_en, name_hi, name_or, fee, mrp, extra]
+const S = (slug, name_en, name_hi, name_or, fee, fee_mrp, extra = {}) => ({ slug, name_en, name_hi, name_or, fee, fee_mrp, ...extra });
+
+const services = {
+  loans: [
+    S('personal-loan', 'Personal Loan', 'पर्सनल लोन', 'ବ୍ୟକ୍ତିଗତ ଋଣ', 0, 0, { rate_text: 'From 10.5%', amount_text: '₹50K – ₹25L', who_can_apply: 'Salaried / self-employed, CIBIL 700+', tags: 'salaried unsecured', popular: 1, eligibility: 'Age 21–60 · salaried / self-employed · regular income' }),
+    S('business-loan', 'Business Loan', 'बिज़नेस लोन', 'ବ୍ୟବସାୟ ଋଣ', 0, 0, { rate_text: 'From 14%', amount_text: '₹1L – ₹50L', who_can_apply: '2+ yrs business, ITR & GST', tags: 'business unsecured', eligibility: 'Business running 2+ years with ITR & GST' }),
+    S('home-loan', 'Home Loan', 'होम लोन', 'ଗୃହ ଋଣ', 0, 0, { rate_text: 'From 8.5%', amount_text: 'Up to ₹2 Cr', who_can_apply: 'Salaried & self-employed', tags: 'salaried business secured', popular: 1, eligibility: 'Salaried & self-employed, age 21–65' }),
+    S('loan-against-property', 'Loan Against Property', 'प्रॉपर्टी पर लोन', 'ସମ୍ପତ୍ତି ବିରୋଧରେ ଋଣ', 0, 0, { rate_text: 'From 9.5%', amount_text: 'Up to 60% of value', who_can_apply: 'Residential / commercial property', tags: 'business secured' }),
+    S('mortgage-loan', 'Mortgage Loan', 'मॉर्गेज लोन', 'ବନ୍ଧକ ଋଣ', 0, 0, { rate_text: 'From 9.75%', amount_text: '₹5L – ₹5 Cr', who_can_apply: 'Clear title property', tags: 'business secured' }),
+    S('vehicle-loan', 'Vehicle Loan', 'वाहन लोन', 'ଯାନ ଋଣ', 0, 0, { rate_text: 'From 9%', amount_text: 'Up to 90% on-road', who_can_apply: 'New & used vehicles', tags: 'salaried business secured' }),
+    S('education-loan', 'Education Loan', 'शिक्षा लोन', 'ଶିକ୍ଷା ଋଣ', 0, 0, { rate_text: 'From 9.5%', amount_text: 'Up to ₹75L', who_can_apply: 'India & abroad', tags: 'salaried' }),
+    S('gold-loan', 'Gold Loan Assistance', 'गोल्ड लोन', 'ସୁନା ଋଣ', 0, 0, { rate_text: 'From 9%', amount_text: 'Per gram rate', who_can_apply: 'Same-day disbursal', tags: 'secured' }),
+    S('msme-loan', 'MSME Loan', 'MSME लोन', 'MSME ଋଣ', 0, 0, { rate_text: 'From 11%', amount_text: '₹2L – ₹2 Cr', who_can_apply: 'Udyam-registered units', tags: 'business' }),
+    S('balance-transfer', 'Balance Transfer', 'बैलेंस ट्रांसफर', 'ବାଲାନ୍ସ ଟ୍ରାନ୍ସଫର', 0, 0, { rate_text: 'Lower EMI', amount_text: 'Existing loans', who_can_apply: 'Save on interest', tags: 'salaried business' }),
+  ],
+  insurance: [
+    S('two-wheeler-insurance', 'Two-wheeler Insurance', 'टू-व्हीलर बीमा', 'ଦୁଇଚକିଆ ବୀମା', 0, 0),
+    S('three-wheeler-insurance', 'Three-wheeler Insurance', 'थ्री-व्हीलर बीमा', 'ତିନିଚକିଆ ବୀମା', 0, 0),
+    S('four-wheeler-insurance', 'Four-wheeler / Motor Insurance', 'कार बीमा', 'ଚାରିଚକିଆ ବୀମା', 0, 0, { popular: 1 }),
+    S('commercial-vehicle-insurance', 'Commercial Vehicle Insurance', 'कमर्शियल वाहन बीमा', 'ବାଣିଜ୍ୟିକ ଯାନ ବୀମା', 0, 0),
+    S('health-insurance', 'Health Insurance', 'स्वास्थ्य बीमा', 'ସ୍ୱାସ୍ଥ୍ୟ ବୀମା', 0, 0, { popular: 1 }),
+    S('life-insurance', 'Life Insurance', 'जीवन बीमा', 'ଜୀବନ ବୀମା', 0, 0),
+  ],
+  tax: [
+    S('itr-filing', 'ITR Return Filing', 'ITR फाइलिंग', 'ITR ଫାଇଲିଂ', 499, 999, { popular: 1, processing_time: '1–2 working days', tagline: 'ITR-1 to ITR-4 filed by experts' }),
+    S('income-tax-registration', 'Income Tax Registration', 'इनकम टैक्स रजिस्ट्रेशन', 'ଆୟକର ପଞ୍ଜୀକରଣ', 299, 499),
+    S('pan-card', 'PAN Card Apply / Correction', 'पैन कार्ड', 'ପାନ କାର୍ଡ', 199, 299, { processing_time: '7–15 days' }),
+    S('tan-registration', 'TAN Registration', 'TAN रजिस्ट्रेशन', 'TAN ପଞ୍ଜୀକରଣ', 499, 799),
+    S('tds-assistance', 'TDS Assistance', 'TDS सहायता', 'TDS ସହାୟତା', 999, 1499),
+    S('tax-planning', 'Tax Planning Consultation', 'टैक्स प्लानिंग', 'ଟିକସ ଯୋଜନା', 499, 999),
+  ],
+  gst: [
+    S('gst-registration', 'GST Registration', 'GST रजिस्ट्रेशन', 'GST ପଞ୍ଜୀକରଣ', 1499, 2499, { popular: 1, processing_time: '3–7 working days', govt_fee_text: 'govt. fee: nil', tagline: 'Get your GSTIN in 3–7 working days · 100% online · expert-filed',
+      deliverables: ['GSTIN & registration certificate', 'Help with HSN / SAC codes', 'First 1 month return filing guidance', 'Reminders for every due date', 'Dedicated relationship manager'],
+      process_steps: [['📝', 'Apply', 'Fill form & pay fee'], ['📲', 'Upload docs', 'From phone'], ['🔍', 'Expert check', 'Same day'], ['🏛', 'Filed on GST portal', 'ARN generated'], ['✅', 'GSTIN issued', 'Certificate to you']],
+      faqs: [['Who must register for GST?', 'Businesses with turnover above ₹40 lakh (goods) / ₹20 lakh (services), inter-state suppliers and e-commerce sellers must register. Others may register voluntarily.'], ['Can I register GST from home address?', 'Yes. A home address can be used as the principal place of business with an electricity bill and owner consent / rent deed.'], ['What happens after registration — monthly filing?', 'Regular taxpayers file GSTR-1 and GSTR-3B every month or quarter. We remind you before every due date.'], ['Is GST registration free on the portal?', 'There is no government fee. Our professional fee covers preparation, filing and follow-up until GSTIN is issued.']] }),
+    S('gst-return-filing', 'GST Return Filing', 'GST रिटर्न फाइलिंग', 'GST ରିଟର୍ନ ଫାଇଲିଂ', 799, 1199, { popular: 1, processing_time: 'Monthly / quarterly' }),
+    S('gst-amendment', 'GST Amendment', 'GST संशोधन', 'GST ସଂଶୋଧନ', 999, 1499),
+    S('gst-cancellation', 'GST Cancellation', 'GST रद्द', 'GST ବାତିଲ', 999, 1499),
+    S('gst-notice', 'GST Notice Assistance', 'GST नोटिस सहायता', 'GST ନୋଟିସ ସହାୟତା', 1999, 2999),
+    S('gst-consultation', 'GST Consultation', 'GST परामर्श', 'GST ପରାମର୍ଶ', 499, 799),
+  ],
+  business: [
+    S('udyam-registration', 'Udyam Registration (MSME)', 'उद्यम रजिस्ट्रेशन', 'ଉଦ୍ୟମ ପଞ୍ଜୀକରଣ', 499, 999, { popular: 1, processing_time: '1–2 working days' }),
+    S('fssai-registration', 'FSSAI Registration', 'FSSAI रजिस्ट्रेशन', 'FSSAI ପଞ୍ଜୀକରଣ', 1499, 2499),
+    S('shop-establishment', 'Shop & Establishment', 'शॉप एंड एस्टैब्लिशमेंट', 'ଦୋକାନ ପଞ୍ଜୀକରଣ', 1499, 1999),
+    S('trade-license', 'Trade License Assistance', 'ट्रेड लाइसेंस', 'ଟ୍ରେଡ ଲାଇସେନ୍ସ', 1999, 2999),
+    S('partnership-firm', 'Partnership Firm Registration', 'पार्टनरशिप फर्म', 'ଅଂଶୀଦାରୀ ଫାର୍ମ', 3999, 5999),
+    S('llp-registration', 'LLP Registration', 'LLP रजिस्ट्रेशन', 'LLP ପଞ୍ଜୀକରଣ', 6999, 9999, { popular: 1 }),
+    S('private-limited', 'Private Limited Company', 'प्राइवेट लिमिटेड कंपनी', 'ପ୍ରାଇଭେଟ ଲିମିଟେଡ', 8999, 12999),
+  ],
+  banking: [
+    S('current-account', 'Current Account Opening', 'करंट अकाउंट', 'କରେଣ୍ଟ ଆକାଉଣ୍ଟ', 0, 0),
+    S('savings-account', 'Savings Account Opening', 'सेविंग्स अकाउंट', 'ସଞ୍ଚୟ ଆକାଉଣ୍ଟ', 0, 0),
+    S('bank-statement', 'Bank Statement Assistance', 'बैंक स्टेटमेंट सहायता', 'ବ୍ୟାଙ୍କ ଷ୍ଟେଟମେଣ୍ଟ', 199, 299),
+    S('cibil-check', 'CIBIL Score Check', 'सिबिल स्कोर चेक', 'CIBIL ସ୍କୋର', 0, 299, { popular: 1 }),
+    S('cibil-improvement', 'CIBIL Improvement Plan', 'सिबिल सुधार', 'CIBIL ଉନ୍ନତି', 999, 1999),
+  ],
+  accounting: [
+    S('bookkeeping', 'Bookkeeping', 'बहीखाता', 'ହିସାବ ରକ୍ଷା', 1499, 2499, { processing_time: 'Monthly' }),
+    S('accounting-services', 'Accounting Services', 'अकाउंटिंग सेवाएं', 'ହିସାବ ସେବା', 2499, 3999),
+    S('balance-sheet', 'Balance Sheet Preparation', 'बैलेंस शीट', 'ବାଲାନ୍ସ ସିଟ', 2999, 4999),
+    S('profit-loss', 'Profit & Loss Statement', 'लाभ-हानि विवरण', 'ଲାଭ-କ୍ଷତି ବିବରଣୀ', 1999, 2999),
+    S('project-report', 'Project Report', 'प्रोजेक्ट रिपोर्ट', 'ପ୍ରୋଜେକ୍ଟ ରିପୋର୍ଟ', 4999, 7999, { popular: 1 }),
+    S('cma-report', 'CMA Report', 'CMA रिपोर्ट', 'CMA ରିପୋର୍ଟ', 4999, 7999),
+    S('payroll-compliance', 'Payroll & PF/ESI Compliance', 'पेरोल अनुपालन', 'ପେରୋଲ ଅନୁପାଳନ', 1999, 2999),
+  ],
+  property: [
+    S('plot-for-sale', 'Plot for Sale', 'प्लॉट बिक्री', 'ପ୍ଲଟ ବିକ୍ରି', 0, 0),
+    S('house-for-sale', 'House for Sale', 'मकान बिक्री', 'ଘର ବିକ୍ରି', 0, 0),
+    S('commercial-property', 'Commercial Property', 'कमर्शियल प्रॉपर्टी', 'ବାଣିଜ୍ୟିକ ସମ୍ପତ୍ତି', 0, 0),
+    S('purchase-assistance', 'Purchase Assistance', 'खरीद सहायता', 'କ୍ରୟ ସହାୟତା', 0, 0),
+    S('selling-assistance', 'Selling Assistance', 'बिक्री सहायता', 'ବିକ୍ରୟ ସହାୟତା', 0, 0),
+    S('site-visit', 'Site Visit Request', 'साइट विज़िट', 'ସାଇଟ ପରିଦର୍ଶନ', 0, 0),
+  ],
+  documentation: [
+    S('property-verification', 'Property Document Verification', 'प्रॉपर्टी दस्तावेज़ सत्यापन', 'ସମ୍ପତ୍ତି ଦଲିଲ ଯାଞ୍ଚ', 2999, 4999),
+    S('sale-deed', 'Sale Deed Assistance', 'सेल डीड सहायता', 'ବିକ୍ରୟ ଦଲିଲ', 2999, 4999),
+    S('patta-assistance', 'Patta Assistance', 'पट्टा सहायता', 'ପଟ୍ଟା ସହାୟତା', 1999, 2999),
+    S('encumbrance-certificate', 'Encumbrance Certificate (EC)', 'भार प्रमाण पत्र (EC)', 'EC ପ୍ରମାଣପତ୍ର', 999, 1499),
+    S('rent-agreement', 'Rent Agreement', 'किराया अनुबंध', 'ଭଡ଼ା ଚୁକ୍ତି', 499, 999, { popular: 1 }),
+    S('sale-agreement', 'Sale Agreement', 'बिक्री अनुबंध', 'ବିକ୍ରୟ ଚୁକ୍ତି', 1499, 2499),
+    S('affidavit', 'Affidavit', 'शपथ पत्र', 'ଶପଥ ପତ୍ର', 299, 499),
+  ],
+  investment: [
+    S('mutual-fund', 'Mutual Fund Assistance', 'म्यूचुअल फंड', 'ମ୍ୟୁଚୁଆଲ ଫଣ୍ଡ', 0, 0),
+    S('investment-education', 'Investment Education', 'निवेश शिक्षा', 'ନିବେଶ ଶିକ୍ଷା', 0, 0),
+    S('financial-planning', 'Financial Planning', 'वित्तीय योजना', 'ଆର୍ଥିକ ଯୋଜନା', 999, 1999),
+    S('retirement-planning', 'Retirement Planning', 'सेवानिवृत्ति योजना', 'ଅବସର ଯୋଜନା', 999, 1999),
+  ],
+  consultancy: [
+    S('business-setup', 'Business Setup Consultancy', 'बिज़नेस सेटअप', 'ବ୍ୟବସାୟ ସେଟଅପ', 999, 1999),
+    S('msme-consultancy', 'MSME Consultancy', 'MSME परामर्श', 'MSME ପରାମର୍ଶ', 999, 1999),
+    S('loan-consultancy', 'Loan Consultancy', 'लोन परामर्श', 'ଋଣ ପରାମର୍ଶ', 1000, 1500),
+    S('business-growth', 'Business Growth Consultancy', 'बिज़नेस ग्रोथ', 'ବ୍ୟବସାୟ ବୃଦ୍ଧି', 1999, 2999),
+    S('financial-documentation', 'Financial Documentation', 'वित्तीय दस्तावेज़', 'ଆର୍ଥିକ ଦଲିଲ', 1499, 2499),
+    S('startup-consultancy', 'Startup Consultancy', 'स्टार्टअप परामर्श', 'ଷ୍ଟାର୍ଟଅପ ପରାମର୍ଶ', 1999, 2999),
+  ],
+};
+
+const translations = [
+  ['home.hello', 'Hello', 'नमस्ते', 'ନମସ୍କାର'],
+  ['home.search', 'Search services…', 'सेवा खोजें…', 'ସେବା ଖୋଜନ୍ତୁ…'],
+  ['home.my_apps', 'My Applications', 'मेरे आवेदन', 'ମୋ ଆବେଦନ'],
+  ['home.view_all', 'View all', 'सभी देखें', 'ସବୁ ଦେଖନ୍ତୁ'],
+  ['home.special_offer', 'SPECIAL OFFER', 'विशेष ऑफर', 'ବିଶେଷ ଅଫର'],
+  ['cat.loans', 'Loans', 'ऋण', 'ଋଣ'],
+  ['cat.insurance', 'Insurance', 'बीमा', 'ବୀମା'],
+  ['btn.apply', 'Apply Now', 'अभी आवेदन करें', 'ବର୍ତ୍ତମାନ ଆବେଦନ'],
+  ['btn.continue', 'Continue', 'आगे बढ़ें', 'ଆଗକୁ'],
+  ['btn.submit', 'Submit Request', 'अनुरोध भेजें', 'ଅନୁରୋଧ ପଠାନ୍ତୁ'],
+  ['btn.upload', 'Upload', 'अपलोड करें', 'ଅପଲୋଡ'],
+  ['btn.login', 'Login', 'लॉगिन', 'ଲଗଇନ'],
+  ['btn.get_started', 'Get Started', 'शुरू करें', 'ଆରମ୍ଭ କରନ୍ତୁ'],
+  ['btn.contact_support', 'Contact Support', 'सहायता से संपर्क करें', 'ସହାୟତା'],
+  ['nav.home', 'Home', 'होम', 'ମୂଳ'],
+  ['nav.my_apps', 'My Apps', 'मेरे आवेदन', 'ମୋ ଆବେଦନ'],
+  ['nav.alerts', 'Alerts', 'सूचनाएं', 'ସୂଚନା'],
+  ['nav.support', 'Support', 'सहायता', 'ସହାୟତା'],
+  ['nav.profile', 'Profile', 'प्रोफ़ाइल', 'ପ୍ରୋଫାଇଲ'],
+  ['status.Request Received', 'Request Received', 'अनुरोध प्राप्त', 'ଅନୁରୋଧ ପ୍ରାପ୍ତ'],
+  ['status.Under Review', 'Under Review', 'समीक्षा में', 'ସମୀକ୍ଷା ଚାଲିଛି'],
+  ['status.Documents Required', 'Documents Required', 'दस्तावेज़ आवश्यक', 'ଦଲିଲ ଆବଶ୍ୟକ'],
+  ['status.Partner Assigned', 'Partner Assigned', 'पार्टनर नियुक्त', 'ପାର୍ଟନର ନିଯୁକ୍ତ'],
+  ['status.Processing', 'Processing', 'प्रक्रिया में', 'ପ୍ରକ୍ରିୟାରେ'],
+  ['status.Completed', 'Completed', 'पूर्ण', 'ସମ୍ପୂର୍ଣ୍ଣ'],
+  ['status.Rejected', 'Rejected', 'अस्वीकृत', 'ପ୍ରତ୍ୟାଖ୍ୟାତ'],
+  ['status.Cancelled', 'Cancelled', 'रद्द', 'ବାତିଲ'],
+  ['lang.choose', 'Choose your language', 'भाषा चुनें', 'ଭାଷା ବାଛନ୍ତୁ'],
+  ['app.tagline', 'All Financial & Business Services in One App', 'सभी वित्तीय और व्यावसायिक सेवाएं एक ऐप में', 'ସମସ୍ତ ଆର୍ଥିକ ଓ ବ୍ୟବସାୟ ସେବା ଗୋଟିଏ ଆପରେ'],
+];
+
+module.exports = { categories, services, fieldSets, docSets, compliance, translations };

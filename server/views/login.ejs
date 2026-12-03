@@ -1,0 +1,30 @@
+<%- include('partials/header') %>
+<section class="blk alt"><div class="wrap" style="max-width:460px">
+  <div class="card cb">
+    <h3>Customer login</h3>
+    <div class="small muted">Login or create your account with mobile OTP · No Aadhaar / PAN needed</div>
+    <label>Mobile number</label>
+    <div style="display:flex;gap:8px"><input id="m" inputmode="numeric" placeholder="98XXX XXXXX" maxlength="14"><button class="btn btn-navy" id="send" style="white-space:nowrap">Send OTP</button></div>
+    <div id="o" style="display:none">
+      <label>OTP</label><input id="otp" inputmode="numeric" maxlength="4" style="letter-spacing:6px;font-weight:800;max-width:200px">
+      <div class="note" id="dev" style="display:none;margin-top:8px"></div>
+      <div id="reg" style="display:none">
+        <label>Full name *</label><input id="nm">
+        <label>Email (optional)</label><input id="em" type="email">
+        <label>City / District *</label><input id="ct" placeholder="e.g. Bhubaneswar, Khordha">
+        <label>Language</label><select id="lg"><option value="en">English</option><option value="hi">हिंदी</option><option value="or">ଓଡ଼ିଆ</option></select>
+        <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="cs" style="width:auto"> I agree to the Terms &amp; Privacy Policy</label>
+      </div>
+      <button class="btn btn-red btn-block" id="go" style="margin-top:14px">Login</button>
+    </div>
+  </div>
+  <p class="center small muted" style="margin-top:14px">Staff? Use the ANISHA ONE staff app. · <a href="/admin" style="color:var(--navy)">Admin login</a></p>
+</div></section>
+<script>
+document.addEventListener('DOMContentLoaded', function(){
+  var next = <%- JSON.stringify(next) %>;
+  $('#send').onclick = async function(){ try{ var r = await api('/auth/otp/request',{method:'POST',body:{mobile:$('#m').value}}); $('#o').style.display=''; $('#reg').style.display=r.registered?'none':''; $('#go').textContent=r.registered?'Login':'Create account'; if(r.dev_otp){$('#dev').style.display='';$('#dev').textContent='Test mode OTP: '+r.dev_otp+' (SMS gateway not connected yet)';} $('#otp').focus(); }catch(e){toast(e.message);} };
+  $('#go').onclick = async function(){ try{ var b={mobile:$('#m').value,otp:$('#otp').value}; if($('#reg').style.display!=='none'){var c=$('#ct').value.split(','); Object.assign(b,{name:$('#nm').value,email:$('#em').value,city:c[0].trim(),district:(c[1]||c[0]).trim(),language:$('#lg').value,consent:$('#cs').checked});} var r=await api('/auth/otp/verify',{method:'POST',body:b}); if(r.needs_registration){$('#reg').style.display='';toast('New here? Fill your name & city');return;} location.href=next.charAt(0)==='/'?next:'/my-account'; }catch(e){toast(e.message);} };
+});
+</script>
+<%- include('partials/footer') %>

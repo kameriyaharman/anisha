@@ -1,0 +1,104 @@
+<%- include('partials/header') %>
+<% var fee = Number(svc.fee); %>
+<div class="pagehead"><div class="wrap"><div class="crumb"><a href="/">Home</a> › <a href="/<%= svc.category_slug %>"><%= svc.category_name %></a> › <a href="/<%= svc.slug %>"><%= svc.name_en %></a> › Apply</div><h1>Apply — <%= svc.name_en %></h1></div></div>
+<section class="blk"><div class="wrap layout">
+  <div>
+    <div class="wsteps" id="wsteps"></div>
+    <div class="card cb">
+      <!-- STEP 2: details -->
+      <div id="s2">
+        <div id="loginBox" style="<%= user ? 'display:none' : '' %>">
+          <h3>Step 2 — Verify your mobile</h3>
+          <div class="small muted">No Aadhaar / PAN needed to create account</div>
+          <label>Mobile number *</label>
+          <div style="display:flex;gap:8px"><input id="lgMobile" inputmode="numeric" placeholder="98XXX XXXXX" maxlength="14"><button class="btn btn-navy" id="lgSend" type="button" style="white-space:nowrap">Send OTP</button></div>
+          <div id="otpWrap" style="display:none">
+            <label>OTP *</label><input id="lgOtp" inputmode="numeric" maxlength="4" placeholder="4-digit OTP" style="max-width:200px;letter-spacing:6px;font-weight:800">
+            <div class="note" id="devOtp" style="display:none;margin-top:8px"></div>
+            <div id="regFields" style="display:none">
+              <label>Full name *</label><input id="rgName">
+              <label>Email (optional)</label><input id="rgEmail" type="email">
+              <label>City / District *</label><input id="rgCity" placeholder="e.g. Bhubaneswar, Khordha">
+              <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="rgConsent" style="width:auto"> I agree to the <a href="/terms" target="_blank" style="color:var(--red)">Terms</a> &amp; <a href="/privacy-policy" target="_blank" style="color:var(--red)">Privacy Policy</a></label>
+            </div>
+            <button class="btn btn-red" id="lgVerify" type="button" style="margin-top:12px">Verify &amp; continue</button>
+          </div>
+        </div>
+        <form id="appForm" style="<%= user ? '' : 'display:none' %>">
+          <h3>Step 2 — Your details</h3>
+          <div class="small muted"><%= svc.name_en %> · fill the details below</div>
+          <div class="grid2" style="gap:0 16px">
+          <% fields.forEach(function(f){ %>
+            <div style="<%= (f.type==='textarea'||f.type==='checkbox') ? 'grid-column:1/-1' : '' %>">
+            <% if (f.type==='checkbox') { %>
+              <label style="display:flex;gap:8px;align-items:center;font-weight:600;margin-top:14px"><input type="checkbox" name="<%= f.field_key %>" style="width:auto" <%= f.required ? 'required' : '' %>> <%= f.label %></label>
+            <% } else { %>
+              <label><%= f.label %><%= f.required && !f.condition_text ? ' *' : '' %><% if (f.condition_text) { %> <span class="muted" style="font-weight:500">(<%= f.condition_text %>)</span><% } %></label>
+              <% if (f.type==='dropdown') { %><select name="<%= f.field_key %>" <%= f.required && !f.condition_text ? 'required' : '' %>><option value="">Select</option><% f.options.forEach(function(o){ %><option><%= o %></option><% }) %></select>
+              <% } else if (f.type==='textarea') { %><textarea name="<%= f.field_key %>" rows="3" <%= f.required && !f.condition_text ? 'required' : '' %>></textarea>
+              <% } else { %><input name="<%= f.field_key %>" type="<%= f.type==='amount'||f.type==='number' ? 'number' : f.type==='date' ? 'date' : 'text' %>" <%= f.type==='amount' ? 'placeholder=₹ min=0' : '' %> <%= f.required && !f.condition_text ? 'required' : '' %>><% } %>
+            <% } %>
+            </div>
+          <% }) %>
+          </div>
+          <% if (svc.category_slug==='loans' || svc.category_slug==='insurance' || svc.category_slug==='investment') { %>
+          <label style="display:flex;gap:8px;align-items:center;font-weight:600;margin-top:14px"><input type="checkbox" name="__consent_partner" style="width:auto" required> I consent to share my details with authorized partner <%= svc.category_slug==='loans' ? 'lenders' : 'companies' %></label>
+          <% } %>
+          <label style="display:flex;gap:8px;align-items:center;font-weight:600;margin-top:10px"><input type="checkbox" name="__declaration" style="width:auto" required> I declare the information is true.<%= svc.category_slug==='loans' ? ' I understand approval depends on the lender.' : '' %></label>
+          <div class="err" id="appErr"></div>
+          <div style="display:flex;justify-content:space-between;margin-top:18px"><a class="btn btn-light" href="/<%= svc.slug %>">← Back</a><button class="btn btn-red">Continue to documents →</button></div>
+        </form>
+      </div>
+      <!-- STEP 3: documents -->
+      <div id="s3" style="display:none">
+        <h3>Step 3 — Upload documents</h3>
+        <div class="small muted" style="margin-bottom:14px"><%= svc.name_en %> · Clear photo from phone is fine</div>
+        <div id="docList"></div>
+        <div class="drop">JPG, PNG, PDF up to 10 MB · Stored privately &amp; encrypted · only your assigned staff can view<br>You can also upload later from <b>My Account</b>.</div>
+        <div style="display:flex;justify-content:space-between;margin-top:18px"><span></span><button class="btn btn-red" id="toPay" type="button"><%= fee > 0 ? 'Continue to payment →' : 'Finish →' %></button></div>
+      </div>
+      <!-- STEP 4: payment -->
+      <div id="s4" style="display:none">
+        <h3>Step 4 — Payment</h3>
+        <div class="sumrow"><span><%= svc.name_en %> — service fee</span><b>₹<%= fee.toLocaleString('en-IN', {minimumFractionDigits:2}) %></b></div>
+        <div class="sumrow"><span>GST @<%= Number(svc.gst_pct) %>%</span><b>₹<%= (Math.round(fee*Number(svc.gst_pct))/100).toLocaleString('en-IN', {minimumFractionDigits:2}) %></b></div>
+        <div class="sumrow" style="font-size:16px"><span style="color:var(--ink);font-weight:800">Total payable</span><b>₹<%= (fee + Math.round(fee*Number(svc.gst_pct))/100).toLocaleString('en-IN', {minimumFractionDigits:2}) %></b></div>
+        <label>Pay with</label>
+        <div style="display:grid;gap:8px">
+          <label class="docrow" style="margin:0;font-weight:600"><input type="radio" name="pm" value="UPI" style="width:auto" checked> 📱 UPI</label>
+          <label class="docrow" style="margin:0;font-weight:600"><input type="radio" name="pm" value="Card / Net banking" style="width:auto"> 💳 Card / Net banking</label>
+          <label class="docrow" style="margin:0;font-weight:600"><input type="radio" name="pm" value="Pay at office" style="width:auto"> 🏢 Pay at office</label>
+        </div>
+        <div class="note" style="margin-top:12px">Only Anisha service fees are collected here. Loan EMIs / repayments are paid directly to your lender.</div>
+        <div style="display:flex;justify-content:space-between;margin-top:18px"><button class="btn btn-light" type="button" onclick="go(3)">← Back</button><button class="btn btn-red" id="payBtn" type="button">Confirm</button></div>
+      </div>
+      <!-- STEP 5: done -->
+      <div id="s5" style="display:none;text-align:center;padding:20px 0">
+        <div style="width:70px;height:70px;border-radius:50%;background:var(--green);color:#fff;font-size:36px;display:inline-flex;align-items:center;justify-content:center">✓</div>
+        <h2 style="margin-top:14px">Request submitted!</h2>
+        <p>Application ID <b id="doneId"></b></p>
+        <p class="muted" id="doneMsg">Our team will call you within 1 working day.</p>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><a class="btn btn-navy" href="/my-account">Track Application</a><a class="btn btn-light" href="/">Back to Home</a></div>
+      </div>
+    </div>
+  </div>
+  <aside class="sticky">
+    <div class="card cb">
+      <h3>Application summary</h3>
+      <div style="margin-top:10px">
+        <div class="sumrow"><span>Service</span><b><%= svc.name_en %></b></div>
+        <div class="sumrow"><span>Applicant</span><b id="sumName"><%= user ? user.name : '—' %></b></div>
+        <div class="sumrow"><span>Mobile</span><b id="sumMobile"><%= user ? user.mobile + ' ✓' : '—' %></b></div>
+        <div class="sumrow"><span>Fee</span><b><%= fee > 0 ? '₹' + fee.toLocaleString('en-IN') + ' + GST' : (svc.rate_text || 'Free assistance') %></b></div>
+        <div class="sumrow"><span>Application ID</span><b id="sumId">— after submit</b></div>
+      </div>
+    </div>
+    <div class="card cb" style="margin-top:14px"><b>💬 You will get updates on WhatsApp</b><div class="small muted">Every step — documents received, filed, status, completion.</div></div>
+    <div class="card cb" style="margin-top:14px"><b>Need help?</b><div class="small muted">Call <%= site.settings.phone %> or chat — our team can upload for you.</div></div>
+  </aside>
+</div></section>
+<script>
+window.__APPLY = { slug: <%- JSON.stringify(svc.slug) %>, id: <%= svc.id %>, fee: <%= fee %>, docs: <%- JSON.stringify(svc.documents) %>, loggedIn: <%= user ? 'true' : 'false' %> };
+</script>
+<script src="/static/js/apply.js?v=3" defer></script>
+<%- include('partials/footer') %>

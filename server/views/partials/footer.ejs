@@ -1,0 +1,17 @@
+<footer><div class="wrap">
+  <div class="cols">
+    <div>
+      <div class="flogo"><a class="logo" href="/"><img src="/static/img/logo-af.png" alt=""><span><b>ANISHA</b><small>FINANCIAL SERVICES</small></span></a></div>
+      <p style="margin-top:12px">One stop solution for Loans, Insurance, Taxation &amp; Business Services. <span style="color:var(--yellow);font-weight:700">Your Trust, Our Commitment.</span></p>
+    </div>
+    <div><h5>Popular</h5><a href="/itr-filing">ITR Filing</a><a href="/gst-registration">GST Registration</a><a href="/personal-loan">Personal Loan</a><a href="/home-loan">Home Loan</a><a href="/health-insurance">Health Insurance</a></div>
+    <div><h5>Business</h5><a href="/udyam-registration">Udyam (MSME)</a><a href="/llp-registration">LLP / Pvt Ltd</a><a href="/project-report">Project Report</a><a href="/cma-report">CMA Report</a><a href="/bookkeeping">Bookkeeping</a></div>
+    <div><h5>Help</h5><a href="/track">Track application</a><a href="/tools">EMI calculator</a><a href="/documents-required">Documents required</a><a href="/faqs">FAQs</a><a href="/privacy-policy">Privacy policy</a></div>
+    <div><h5>Contact</h5><a href="tel:<%= site.settings.phone %>">📞 <%= site.settings.phone %></a><a href="mailto:<%= site.settings.email %>">✉ <%= site.settings.email %></a><a>📍 <%= site.settings.office_address %></a>
+      <a class="btn btn-wa btn-sm" style="display:inline-flex;margin-top:6px" href="https://wa.me/<%= site.settings.whatsapp %>" target="_blank" rel="noopener">💬 WhatsApp us</a></div>
+  </div>
+  <div class="bottom"><span>© <%= new Date().getFullYear() %> Anisha Financial Services</span><span class="tag">We Manage Today · You Enjoy Tomorrow</span></div>
+</div></footer>
+<a class="wa-float" href="https://wa.me/<%= site.settings.whatsapp %>" target="_blank" rel="noopener" aria-label="WhatsApp">💬</a>
+<div class="toast" id="toast"></div>
+</body></html>

@@ -1,0 +1,36 @@
+<%- include('partials/header') %>
+<div class="pagehead"><div class="wrap"><div class="crumb"><a href="/">Home</a> › <%= title %></div><h1><%= title %></h1></div></div>
+<section class="blk"><div class="wrap prose" style="max-width:900px">
+<% if (page === 'about') { %>
+  <p><b>Anisha Financial Services</b> is a one stop solution for loans, insurance, taxation and business services. From ITR and GST to company registration, all types of loans, insurance, accounting and property documentation — <%= site.count %> services under one roof.</p>
+  <h2>Why customers choose us</h2>
+  <ul class="ticks"><li>Clear process, documents list and fixed fee for every service</li><li>30+ bank &amp; NBFC partners — compare offers, no hidden charges</li><li>Upload documents from your phone, track live on website, app &amp; WhatsApp</li><li>Work done through eligible, authorized and qualified professionals</li><li>Your data stays private — encrypted storage and access logs</li></ul>
+  <h2>Our promise</h2><p><b>Your Trust, Our Commitment.</b> We Manage Today · You Enjoy Tomorrow.</p>
+  <p class="small muted">Loan approval and interest rates are decided by lenders. Insurance is offered only through authorized insurance partners. Mutual fund distribution through AMFI-registered distributors.</p>
+<% } else if (page === 'contact') { %>
+  <div class="grid2">
+    <div class="card cb"><h3>Talk to us</h3><p>📞 <a href="tel:<%= site.settings.phone %>"><b><%= site.settings.phone %></b></a></p><p>✉ <a href="mailto:<%= site.settings.email %>"><%= site.settings.email %></a></p><p>📍 <%= site.settings.office_address %></p><p>🕘 Mon–Sat 9:30 AM – 7 PM</p><a class="btn btn-wa" href="https://wa.me/<%= site.settings.whatsapp %>" target="_blank" rel="noopener">💬 WhatsApp us</a></div>
+    <div class="card cb" id="callback"><h3>Request a call back</h3>
+      <form id="cbForm"><label>Full name</label><input name="name" required><label>Mobile number</label><input name="mobile" inputmode="numeric" required><label>Service needed</label><input name="service" placeholder="e.g. Home Loan"><label>City</label><input name="city"><div class="err" id="cbErr"></div><button class="btn btn-red btn-block" style="margin-top:14px">Request Call Back</button></form>
+      <div class="okbox" id="cbOk" style="display:none;margin-top:12px"></div></div>
+  </div>
+<% } else if (page === 'faqs') { %>
+  <div style="display:grid;gap:10px"><% (site.content.faqs||[]).forEach(function(f){ %><details class="faq"><summary><%= f.q %></summary><p><%= f.a %></p></details><% }) %></div>
+<% } else if (page === 'documents') { %>
+  <% var last=''; rows.forEach(function(r){ if (r.name_en!==last){ last=r.name_en; %><h2><%= r.name_en %></h2><% } %>
+  <p><a href="/<%= r.sslug %>"><b><%= r.service %></b></a> — <span class="muted"><%= r.documents.join(' · ') %></span></p><% }) %>
+<% } else if (page === 'privacy') { %>
+  <p>Consent version <%= site.settings.consent_version %>. This policy explains how Anisha Financial Services collects and uses your information.</p>
+  <h2>What we collect</h2><p>Your name, mobile number, optional email, city/district and the details and documents you submit for a service. We do not access your contacts or call logs.</p>
+  <h2>How we use it</h2><p>Only to process the services you request, keep you updated, and — with your consent — share necessary details with authorized partners (banks, NBFCs, insurers, professionals) for your application.</p>
+  <h2>Security</h2><p>Documents are stored privately and encrypted; they are never publicly linked. Only staff assigned to your application and administrators can open them, and every access is logged. Data is encrypted in transit (SSL) and backed up daily.</p>
+  <h2>Your choices</h2><p>You can update your profile, change language, or request account deletion from My Account / the app (Profile → Delete Account Request). Records required by law are retained as per retention rules.</p>
+  <h2>Contact</h2><p><%= site.settings.email %> · <%= site.settings.phone %></p>
+<% } else if (page === 'terms') { %>
+  <p>By using this website or the ANISHA ONE app you agree to the following:</p>
+  <ul><li>Service fees shown are professional fees of Anisha Financial Services; government fees, if any, are shown separately.</li><li>Loan approval, rate and sanction are decided by the lender — there is no guaranteed approval.</li><li>Insurance quotes and policies are issued only through authorized insurance partners.</li><li>Investment services are provided through AMFI-registered distributors; advice only within the SEBI framework.</li><li>Legal documentation is handled by qualified legal professionals.</li><li>Refund of professional fee if the application is not filed by us.</li><li>You confirm the information and documents you submit are true.</li></ul>
+<% } else { %>
+  <p>Sorry, we couldn't find that page.</p><a class="btn btn-red" href="/">Go to Home</a>
+<% } %>
+</div></section>
+<%- include('partials/footer') %>

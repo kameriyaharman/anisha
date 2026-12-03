@@ -1,0 +1,59 @@
+<%- include('partials/header') %>
+<%
+  var steps = svc.process_steps && svc.process_steps.length ? svc.process_steps : [['📝','Apply','Fill form'],['📲','Upload docs','From phone'],['🔍','Expert check','Same day'],['🏛','We process','Department / partner'],['✅','Done','Delivered to you']];
+  var deliver = svc.deliverables && svc.deliverables.length ? svc.deliverables : ['Expert handling from start to finish','Exact document checklist for your case','Live status on website, app & WhatsApp','Dedicated relationship manager'];
+  var faqs = svc.faqs || [];
+  var fee = Number(svc.fee);
+%>
+<div class="pagehead"><div class="wrap">
+  <div class="crumb"><a href="/">Home</a> › <a href="/<%= svc.category_slug %>"><%= svc.category_name %></a> › <%= svc.name_en %></div>
+  <h1><%= svc.name_en %></h1>
+  <p><%= svc.tagline || (svc.processing_time ? ('Processing time: ' + svc.processing_time + ' · 100% online · expert-handled') : '') %></p>
+  <% if (svc.slug==='gst-registration') { %><p class="small">★ 4.9 · 1,200+ registrations &nbsp;·&nbsp; Proprietor · Partnership · LLP · Pvt Ltd</p><% } %>
+</div></div>
+<section class="blk"><div class="wrap layout">
+  <div>
+    <div class="card cb">
+      <h3>Process</h3>
+      <div class="process" style="margin-top:14px"><% steps.forEach(function(s,i){ %><% if(i){ %><div class="ar">➜</div><% } %><div class="st"><div class="ic"><%= s[0] %></div><b style="display:block"><%= s[1] %></b><span class="muted"><%= s[2] %></span></div><% }) %></div>
+    </div>
+    <div class="card cb" style="margin-top:18px">
+      <h3>Documents required</h3>
+      <% if (svc.slug==='gst-registration') { %>
+      <table class="t" style="margin-top:10px"><tr><th>Document</th><th>Proprietor</th><th>Partnership / LLP</th><th>Pvt Ltd</th></tr>
+        <tr><td>PAN of business / owner</td><td>✓</td><td>✓</td><td>✓</td></tr><tr><td>Aadhaar of owner / partners</td><td>✓</td><td>✓</td><td>✓ directors</td></tr>
+        <tr><td>Photo</td><td>✓</td><td>✓</td><td>✓</td></tr><tr><td>Address proof (electricity bill / rent deed)</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><td>Bank statement / cancelled cheque</td><td>✓</td><td>✓</td><td>✓</td></tr><tr><td>Partnership deed / LLP agreement</td><td>—</td><td>✓</td><td>—</td></tr><tr><td>COI, MOA, AOA, board resolution</td><td>—</td><td>—</td><td>✓</td></tr></table>
+      <% } else { %>
+      <ul class="ticks grid2" style="margin-top:8px"><% svc.documents.forEach(function(d){ %><li><%= d %></li><% }) %></ul>
+      <% } %>
+      <% if (svc.eligibility) { %><p style="margin:12px 0 0"><b>Eligibility:</b> <%= svc.eligibility %></p><% } %>
+    </div>
+    <div class="grid2" style="margin-top:18px">
+      <div class="card cb"><h3>What you get</h3><ul class="ticks" style="margin-top:8px"><% deliver.forEach(function(d){ %><li><%= d %></li><% }) %></ul></div>
+      <div class="card cb"><h3>About this service</h3><p style="margin:8px 0 0;color:#3b4160"><%= svc.about %></p><% if (svc.compliance_note) { %><div class="note" style="margin-top:10px">⚖ <%= svc.compliance_note %></div><% } %></div>
+    </div>
+    <% if (faqs.length) { %><h2 style="margin-top:26px;font-size:22px">FAQs</h2><div style="display:grid;gap:10px"><% faqs.forEach(function(f){ %><details class="faq"><summary><%= f[0] %></summary><p><%= f[1] %></p></details><% }) %></div><% } %>
+    <% if (related.length) { %><h2 style="margin-top:26px;font-size:22px">Related services</h2><div class="grid2"><% related.forEach(function(r){ %><a class="card cb" href="/<%= r.slug %>" style="padding:14px 18px;font-weight:700;color:var(--navy)"><%= r.name_en %> →</a><% }) %></div><% } %>
+  </div>
+  <aside class="sticky">
+    <div class="card cb">
+      <% if (fee > 0) { %>
+        <div class="small muted">Professional fee</div>
+        <div class="price">₹<%= fee.toLocaleString('en-IN') %><% if (Number(svc.fee_mrp) > fee) { %><s>₹<%= Number(svc.fee_mrp).toLocaleString('en-IN') %></s><% } %></div>
+        <div class="small muted">+ GST <%= svc.govt_fee_text ? '· ' + svc.govt_fee_text : '' %></div>
+      <% } else { %>
+        <div class="small muted">Service fee</div><div class="price" style="font-size:24px"><%= svc.rate_text || 'Free assistance' %></div>
+        <div class="small muted"><%= svc.amount_text || 'Any charges are shown before you pay' %></div>
+      <% } %>
+      <form id="quickApply" data-slug="<%= svc.slug %>">
+        <label>Name</label><input name="name" placeholder="Your name" required value="<%= user ? user.name : '' %>">
+        <label>Mobile</label><input name="mobile" placeholder="98XXX XXXXX" inputmode="numeric" required value="<%= user ? user.mobile : '' %>">
+        <button class="btn btn-red btn-block" style="margin-top:14px"><%= fee > 0 ? ('Apply & Pay ₹' + fee.toLocaleString('en-IN')) : 'Apply now' %></button>
+      </form>
+      <a class="btn btn-wa btn-block" style="margin-top:8px" target="_blank" rel="noopener" href="https://wa.me/<%= site.settings.whatsapp %>?text=<%= encodeURIComponent('Hi, I need help with ' + svc.name_en) %>">💬 Ask on WhatsApp</a>
+      <div class="small muted" style="margin-top:10px">⏱ <%= svc.processing_time %> · 🔒 Documents stored securely<% if (fee>0){ %> · 💯 Refund if application not filed<% } %></div>
+    </div>
+  </aside>
+</div></section>
+<%- include('partials/footer') %>
