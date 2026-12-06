@@ -76,27 +76,18 @@ export function Onboarding({ nav }) {
 // ---------------------------------------------------------------- auth
 export function Auth({ nav, onLogin }) {
   const { lang } = useT();
-  const [mobile, setMobile] = useState('');
-  const [otp, setOtp] = useState('');
-  const [step, setStep] = useState(1);
-  const [registered, setRegistered] = useState(true);
-  const [devOtp, setDevOtp] = useState('');
+  const [mode, setMode] = useState('login');
+  const [mobile, setMobile] = useState(''); const [password, setPassword] = useState('');
   const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [city, setCity] = useState('');
   const [agree, setAgree] = useState(false);
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
-
-  const send = async () => {
-    setErr(''); setBusy(true);
-    try { const r = await api('/auth/otp/request', { method: 'POST', body: { mobile } }); setRegistered(r.registered); setDevOtp(r.dev_otp || ''); setStep(2); } catch (e) { setErr(e.message); }
-    setBusy(false);
-  };
-  const verify = async () => {
+  const reg = mode === 'reg';
+  const go = async () => {
     setErr(''); setBusy(true);
     try {
-      const body = { mobile, otp };
-      if (!registered) { const c = city.split(','); Object.assign(body, { name, email, city: c[0].trim(), district: (c[1] || c[0]).trim(), consent: agree, language: lang }); }
-      const r = await api('/auth/otp/verify', { method: 'POST', body });
-      if (r.needs_registration) { setRegistered(false); setErr('New here? Please fill your details.'); setBusy(false); return; }
+      const body = { mobile, password };
+      if (reg) { const c = city.split(','); Object.assign(body, { name, email, city: c[0].trim(), district: (c[1] || c[0]).trim(), consent: agree, language: lang }); }
+      const r = await api(reg ? '/auth/register' : '/auth/login', { method: 'POST', body });
       await saveToken('customer', r.token);
       onLogin(r.user);
     } catch (e) { setErr(e.message); }
@@ -104,28 +95,48 @@ export function Auth({ nav, onLogin }) {
   };
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <Header title={step === 2 && !registered ? 'Create account' : 'Login / Create account'} />
+      <Header title={reg ? 'Create account' : 'Login'} />
       <Screen>
-        <Field label="Mobile number" req value={mobile} onChangeText={setMobile} keyboardType="phone-pad" placeholder="+91 98XXX XXXXX" maxLength={14} editable={step === 1} />
-        {step === 1 ? <Btn title="Send OTP" onPress={send} loading={busy} style={{ marginTop: 16 }} /> : (
+        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 4 }}>
+          {[['login', 'Login'], ['reg', 'Create account']].map(([k, l]) => <TouchableOpacity key={k} onPress={() => { setMode(k); setErr(''); }} style={[s.pill, { flex: 1, alignItems: 'center' }, mode === k && { backgroundColor: C.navy, borderColor: C.navy }]}><Text style={{ color: mode === k ? '#fff' : C.navy, fontWeight: '800' }}>{l}</Text></TouchableOpacity>)}
+        </View>
+        <Field label="Mobile number" req value={mobile} onChangeText={setMobile} keyboardType="phone-pad" placeholder="98XXX XXXXX" maxLength={14} />
+        {reg ? (
           <>
-            <Field label="OTP" req value={otp} onChangeText={setOtp} keyboardType="number-pad" maxLength={4} placeholder="4-digit OTP" />
-            {devOtp ? <Text style={{ backgroundColor: C.yellow, padding: 8, borderRadius: 8, marginTop: 8, fontSize: 12.5 }}>Test mode OTP: <Text style={{ fontWeight: '900' }}>{devOtp}</Text> (SMS gateway not connected yet)</Text> : null}
-            {!registered ? (
-              <>
-                <Field label="Full name" req value={name} onChangeText={setName} placeholder="Suresh Kumar" />
-                <Field label="Email (optional)" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
-                <Field label="City / District" req value={city} onChangeText={setCity} placeholder="Bhubaneswar, Khordha" />
-                <Check value={agree} onChange={setAgree} label="I agree to the Terms & Privacy Policy" />
-                <Text style={{ backgroundColor: C.yellow, padding: 8, borderRadius: 8, marginTop: 10, fontSize: 12.5 }}>No Aadhaar / PAN needed to create account</Text>
-              </>
-            ) : null}
-            <Btn title={registered ? 'Login' : 'Create account'} onPress={verify} loading={busy} style={{ marginTop: 16 }} />
-            <TouchableOpacity onPress={() => { setStep(1); setOtp(''); }}><Text style={{ color: C.navy, textAlign: 'center', marginTop: 14, fontWeight: '700' }}>Change number / resend OTP</Text></TouchableOpacity>
+            <Field label="Full name" req value={name} onChangeText={setName} placeholder="Suresh Kumar" />
+            <Field label="Email (optional)" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
+            <Field label="City / District" req value={city} onChangeText={setCity} placeholder="Bhubaneswar, Khordha" />
           </>
-        )}
+        ) : null}
+        <Field label="Password" req value={password} onChangeText={setPassword} secureTextEntry placeholder={reg ? 'Create a password (min 4)' : 'Password'} />
+        {reg ? <Check value={agree} onChange={setAgree} label="I agree to the Terms & Privacy Policy" /> : null}
+        {reg ? <Text style={{ backgroundColor: C.yellow, padding: 8, borderRadius: 8, marginTop: 10, fontSize: 12.5 }}>No Aadhaar / PAN needed to create account</Text> : null}
         <ErrorText text={err} />
+        <Btn title={reg ? 'Create account' : 'Login'} onPress={go} loading={busy} style={{ marginTop: 16 }} />
+        {!reg ? <TouchableOpacity onPress={() => Linking.openURL('tel:' + PHONE)}><Text style={{ color: C.muted, textAlign: 'center', marginTop: 14 }}>Forgot password? <Text style={{ color: C.navy, fontWeight: '800' }}>Call {PHONE}</Text></Text></TouchableOpacity> : null}
         <TouchableOpacity onPress={() => nav.push('StaffLogin')} style={{ marginTop: 40 }}><Text style={{ color: C.muted, textAlign: 'center' }}>Anisha staff? <Text style={{ color: C.navy, fontWeight: '800' }}>Staff login →</Text></Text></TouchableOpacity>
+      </Screen>
+    </View>
+  );
+}
+
+export function ChangePassword({ nav, params = {} }) {
+  const [cur, setCur] = useState(''); const [nw, setNw] = useState(''); const [nw2, setNw2] = useState('');
+  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (nw !== nw2) return setErr('New passwords do not match');
+    setBusy(true); setErr('');
+    try { await api(params.staff ? '/staff/me/password' : '/me/password', { method: 'POST', body: { current: cur, next: nw } }); notify('Password changed ✓'); nav.pop(); } catch (e) { setErr(e.message); }
+    setBusy(false);
+  };
+  return (
+    <View style={{ flex: 1 }}><Header title="Change password" onBack={nav.pop} />
+      <Screen>
+        <Field label="Current password" value={cur} onChangeText={setCur} secureTextEntry />
+        <Field label="New password" value={nw} onChangeText={setNw} secureTextEntry placeholder="Min 4 characters" />
+        <Field label="Confirm new password" value={nw2} onChangeText={setNw2} secureTextEntry />
+        <ErrorText text={err} />
+        <Btn title="Save password" onPress={save} loading={busy} style={{ marginTop: 16 }} />
       </Screen>
     </View>
   );
@@ -569,6 +580,7 @@ function Profile({ nav, onLogout }) {
         {item('👤', 'Personal details', '', () => nav.push('EditProfile', { me }))}
         {item('📍', 'Address', me.city || '', () => nav.push('EditProfile', { me }))}
         {item('🌐', 'Language', L[lang], () => nav.push('Language', { fromProfile: true }))}
+        {item('🔑', 'Change password', '', () => nav.push('ChangePassword'))}
         {item('📋', 'My Applications', me.stats.total, () => nav.push('MyAppsScreen'))}
         {item('📁', 'My Documents', me.stats.documents, () => nav.push('MyDocs'))}
         {item('💳', 'Payment History', '', () => nav.push('Payments'))}

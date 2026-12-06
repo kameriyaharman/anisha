@@ -224,7 +224,7 @@ async function seed() {
     { text: 'Home loan sanctioned from the best bank offer. Very transparent, no hidden charges.', by: 'Priya M., Teacher · Home Loan' },
     { text: 'ITR, project report and Udyam — all done by one team. Saves me a lot of time.', by: 'Arun T., Manufacturer · Tax & Business' }] });
 
-  for (const [k, v] of Object.entries({ otp_login: 'ON', admin_2fa: 'ON', session_expiry_min: '15', rate_limiting: 'ON', encryption: 'ON', contacts_access: 'Enforced (no access)', consent_version: 'v1.2', office_address: 'Office address (to add)', phone: '8908090002', whatsapp: '918908090002', email: 'servicesanishafinancial@gmail.com', last_backup: '' })) {
+  for (const [k, v] of Object.entries({ session_expiry_min: '15', rate_limiting: 'ON', encryption: 'ON', contacts_access: 'Enforced (no access)', consent_version: 'v1.2', office_address: 'Office address (to add)', phone: '8908090002', whatsapp: '918908090002', email: 'servicesanishafinancial@gmail.com', last_backup: '' })) {
     await insert('settings', { skey: k, svalue: v });
   }
   await insert('audit_logs', { user_id: null, actor: 'System', action: 'Database initialised with seed data' });
@@ -235,6 +235,18 @@ async function seed() {
 async function migrate() {
   await runSchema();
   await seed();
+  await q("DELETE FROM settings WHERE skey IN ('otp_login','admin_2fa')");
+  // Testing helper: TEST_PASSWORD_ALL=<pw> sets every user's password once (re-applies only if the value changes).
+  const tp = process.env.TEST_PASSWORD_ALL;
+  if (tp) {
+    const done = await one("SELECT svalue FROM settings WHERE skey='test_pw_applied'");
+    const tag = require('crypto').createHash('sha256').update(tp).digest('hex').slice(0, 16);
+    if (!done || done.svalue !== tag) {
+      await q('UPDATE users SET password_hash=? WHERE deleted_at IS NULL', [bcrypt.hashSync(tp, 10)]);
+      await q("INSERT INTO settings (skey, svalue) VALUES ('test_pw_applied', ?) ON DUPLICATE KEY UPDATE svalue=VALUES(svalue)", [tag]);
+      console.log('[migrate] test password applied to all users');
+    }
+  }
 }
 
 module.exports = { migrate };

@@ -29,7 +29,7 @@ Tables are created and seeded automatically on first start.
 | `UPLOAD_DIR` | Where encrypted uploads are stored (Railway: `/data/uploads` on a volume) |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | First admin login (seeded once). 2FA is set up on first login. |
 | `STAFF_DEMO_PASSWORD` | Password for the seeded demo staff logins |
-| `OTP_DEV_MODE` | `true` shows the OTP on screen until an SMS gateway is connected. Set `false` in production after SMS is wired in `server/util.js → notify()` / OTP request. |
+| `TEST_PASSWORD_ALL` | Testing only: sets all users' password once on start |
 
 ## Moving the web part to Linux (cPanel) hosting
 
@@ -49,11 +49,13 @@ npx eas-cli@latest build -p android --profile preview   # APK
 ```
 API address for the phone app: `mobile/app.json → expo.extra.apiUrl`.
 
-## Logins
+## Logins (mobile + password for every role)
 
-- Customers: mobile OTP (website `/login`, app).
-- Staff: Staff ID / mobile + password (app → "Staff login"). Created by admin in Admin → Staff.
-- Admin: `/admin`, email + password + authenticator 2FA (mandatory).
+- Customers: website `/login` or app → mobile + password (self sign-up with "Create account").
+- Staff: app → "Staff login" → Staff ID or mobile + password. Created by admin in Admin → Staff.
+- Admin / team lead: `/admin` → mobile or email + password.
+- Everyone can change their own password after login; admin can set anyone's password (Admin → Staff / Customers → 🔑).
+- `TEST_PASSWORD_ALL=<pw>` (env) sets every user's password once on start — for testing only, remove before launch.
 
 ## Phase 2 (not active yet)
 Payment gateway automation, SMS / WhatsApp / FCM push providers, loan & insurance partner APIs, MF platform — only with partner approval.

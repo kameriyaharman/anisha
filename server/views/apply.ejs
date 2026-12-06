@@ -8,21 +8,18 @@
       <!-- STEP 2: details -->
       <div id="s2">
         <div id="loginBox" style="<%= user ? 'display:none' : '' %>">
-          <h3>Step 2 — Verify your mobile</h3>
-          <div class="small muted">No Aadhaar / PAN needed to create account</div>
-          <label>Mobile number *</label>
-          <div style="display:flex;gap:8px"><input id="lgMobile" inputmode="numeric" placeholder="98XXX XXXXX" maxlength="14"><button class="btn btn-navy" id="lgSend" type="button" style="white-space:nowrap">Send OTP</button></div>
-          <div id="otpWrap" style="display:none">
-            <label>OTP *</label><input id="lgOtp" inputmode="numeric" maxlength="4" placeholder="4-digit OTP" style="max-width:200px;letter-spacing:6px;font-weight:800">
-            <div class="note" id="devOtp" style="display:none;margin-top:8px"></div>
-            <div id="regFields" style="display:none">
-              <label>Full name *</label><input id="rgName">
-              <label>Email (optional)</label><input id="rgEmail" type="email">
-              <label>City / District *</label><input id="rgCity" placeholder="e.g. Bhubaneswar, Khordha">
-              <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="rgConsent" style="width:auto"> I agree to the <a href="/terms" target="_blank" style="color:var(--red)">Terms</a> &amp; <a href="/privacy-policy" target="_blank" style="color:var(--red)">Privacy Policy</a></label>
-            </div>
-            <button class="btn btn-red" id="lgVerify" type="button" style="margin-top:12px">Verify &amp; continue</button>
+          <h3>Step 2 — Login or create account</h3>
+          <div class="filters" style="margin:8px 0 0"><button class="on" data-m="login" type="button">I have an account</button><button data-m="reg" type="button">New customer</button></div>
+          <label>Mobile number *</label><input id="lgMobile" inputmode="numeric" placeholder="98XXX XXXXX" maxlength="14" autocomplete="username">
+          <div id="regFields" style="display:none">
+            <label>Full name *</label><input id="rgName">
+            <label>Email (optional)</label><input id="rgEmail" type="email">
+            <label>City / District *</label><input id="rgCity" placeholder="e.g. Bhubaneswar, Khordha">
           </div>
+          <label>Password *</label><input id="lgPass" type="password" placeholder="Min 4 characters" autocomplete="current-password">
+          <label id="rgConsentW" style="display:none;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="rgConsent" style="width:auto"> I agree to the <a href="/terms" target="_blank" style="color:var(--red)">Terms</a> &amp; <a href="/privacy-policy" target="_blank" style="color:var(--red)">Privacy Policy</a></label>
+          <button class="btn btn-red" id="lgVerify" type="button" style="margin-top:12px">Login &amp; continue</button>
+          <div class="small muted" style="margin-top:8px">Forgot password? Call <%= site.settings.phone %></div>
         </div>
         <form id="appForm" style="<%= user ? '' : 'display:none' %>">
           <h3>Step 2 — Your details</h3>

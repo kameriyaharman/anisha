@@ -44,7 +44,7 @@ export function StaffMain({ nav, user, onLogout }) {
         {tab === 'assigned' && <Assigned nav={nav} />}
         {tab === 'follow' && <Followups nav={nav} />}
         {tab === 'report' && <Report user={user} />}
-        {tab === 'profile' && <StaffProfile onLogout={onLogout} />}
+        {tab === 'profile' && <StaffProfile nav={nav} onLogout={onLogout} />}
       </View>
       <TabBar tabs={tabs} cur={tab} onChange={setTab} />
     </View>
@@ -231,7 +231,7 @@ function Report({ user }) {
   );
 }
 
-function StaffProfile({ onLogout }) {
+function StaffProfile({ nav, onLogout }) {
   const [me, setMe] = useState(null);
   useEffect(() => { api('/staff/me').then(setMe).catch(() => {}); }, []);
   return (
@@ -239,6 +239,7 @@ function StaffProfile({ onLogout }) {
       <Header title="Profile" right={<StaffTag />} />
       {!me ? <Loading /> : <Screen>
         <Card><Row k="Staff ID" v={me.code} /><Row k="Name" v={me.name} /><Row k="Mobile" v={me.mobile} /><Row k="Role" v={me.role === 'teamlead' ? 'Team lead' : 'Staff'} /><Row k="Department" v={me.department || '—'} /><Row k="Services" v={me.services_handled || '—'} /></Card>
+        <Btn title="🔑 Change password" kind="light" onPress={() => nav.push('ChangePassword', { staff: true })} style={{ marginBottom: 10 }} />
         <Btn title="🚪 Logout" kind="red" onPress={onLogout} />
       </Screen>}
     </View>

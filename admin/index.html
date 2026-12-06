@@ -15,12 +15,10 @@
     <div class="brand"><img src="/admin/logo-one.svg" alt=""><div><b>ANISHA <span>ONE</span></b><small>All Financial &amp; Business Services in One App</small></div></div>
     <h3>Admin Login</h3>
     <form id="lf">
-      <div id="lStep1"><label>Email</label><input id="lE" type="email" autocomplete="username" required placeholder="admin@anishaone.in"><label>Password</label><input id="lP" type="password" autocomplete="current-password" required></div>
-      <div id="lSetup" style="display:none"><div class="note">First login: scan this QR in Google Authenticator / Microsoft Authenticator, then enter the 6-digit code.</div><img id="lQr" alt="" style="width:180px;display:block;margin:10px auto"><div class="small muted center" id="lSecret"></div></div>
-      <div id="lCode" style="display:none"><label>2FA code</label><input id="lC" inputmode="numeric" maxlength="6" placeholder="6-digit authenticator" autocomplete="one-time-code"></div>
+      <label>Mobile number / Email</label><input id="lE" autocomplete="username" required placeholder="8908090002">
+      <label>Password</label><input id="lP" type="password" autocomplete="current-password" required>
       <div class="err" id="lErr"></div>
       <button class="btn gold block" id="lBtn">Login</button>
-      <div class="small muted center" style="margin-top:10px">2-factor authentication mandatory</div>
     </form>
   </div>
 </div>

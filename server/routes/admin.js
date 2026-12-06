@@ -1,7 +1,6 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
-const { authenticator } = require('otplib');
 const { pool, q, one, insert, update } = require('../db');
 const { requireRole, setSessionMinutes } = require('../auth');
 const { STATUSES, parseJSON, nextAppNo, nextCustomerCode, nextStaffCode, nextReceiptNo, nextInvoiceNo, audit, notify, addHistory, normMobile } = require('../util');
@@ -14,16 +13,6 @@ r.use(LEAD);
 
 const like = (s) => `%${s}%`;
 const ok = (res, extra = {}) => res.json({ ok: true, ...extra });
-
-async function require2FA(req, res) {
-  const u = await one('SELECT totp_secret, totp_enabled FROM users WHERE id=?', [req.user.id]);
-  const code = req.query.code || (req.body && req.body.code);
-  if (!u.totp_enabled || !authenticator.check(String(code || ''), u.totp_secret)) {
-    res.status(403).json({ error: 'Enter a valid 2FA code to export data', need_2fa: true });
-    return false;
-  }
-  return true;
-}
 
 // =============================================================== dashboard
 r.get('/dashboard', async (req, res) => {
@@ -215,6 +204,30 @@ r.put('/customers/:id', async (req, res) => {
   }
   await audit(req, 'Updated customer', 'user', req.params.id);
   ok(res);
+});
+
+r.post('/customers/:id/reset-password', async (req, res) => {
+  const u = await one("SELECT id, code FROM users WHERE id=? AND role='customer'", [req.params.id]);
+  if (!u) return res.status(404).json({ error: 'Not found' });
+  const password = crypto.randomBytes(4).toString('hex');
+  await update('users', u.id, { password_hash: bcrypt.hashSync(password, 10) });
+  await audit(req, `Reset customer password ${u.code}`, 'user', u.id);
+  ok(res, { password });
+});
+
+// Admin sets any user's password (customer, staff, team lead, admin)
+r.post('/users/:id/password', ADMIN, async (req, res) => {
+  const u = await one('SELECT id, code, name, role FROM users WHERE id=? AND deleted_at IS NULL', [req.params.id]);
+  if (!u) return res.status(404).json({ error: 'User not found' });
+  const pw = String((req.body && req.body.password) || '');
+  if (pw.length < 4) return res.status(400).json({ error: 'Password must be at least 4 characters' });
+  await update('users', u.id, { password_hash: bcrypt.hashSync(pw, 10) });
+  await audit(req, `Changed password of ${u.role} ${u.code || u.name}`, 'user', u.id);
+  ok(res);
+});
+
+r.get('/admins', ADMIN, async (req, res) => {
+  res.json(await q("SELECT id, code, name, mobile, email, role, status, last_login_at FROM users WHERE role='admin' AND deleted_at IS NULL ORDER BY id"));
 });
 
 r.post('/customers/:id/approve-deletion', ADMIN, async (req, res) => {
@@ -524,10 +537,9 @@ function range(req) {
 }
 r.get('/reports/:type', async (req, res) => { const [f, t] = range(req); res.json(await reportData(req.params.type, f, t)); });
 r.get('/export/:type', ADMIN, async (req, res) => {
-  if (!(await require2FA(req, res))) return;
   const [f, t] = range(req);
   const rows = await reportData(req.params.type, f, t);
-  await audit(req, `Exported ${req.params.type} report (2FA ✓)`, 'report', null);
+  await audit(req, `Exported ${req.params.type} report`, 'report', null);
   const cols = rows.length ? Object.keys(rows[0]) : ['no_data'];
   const esc = (v) => { const s = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const csv = '﻿' + [cols.join(','), ...rows.map((r0) => cols.map((c) => esc(r0[c])).join(','))].join('\n');
@@ -564,7 +576,6 @@ r.get('/audit-logs', async (req, res) => {
 });
 
 r.get('/backup', ADMIN, async (req, res) => {
-  if (!(await require2FA(req, res))) return;
   const tables = (await q('SHOW TABLES')).map((t) => Object.values(t)[0]);
   const dump = { created_at: new Date().toISOString(), tables: {} };
   for (const t of tables) {
@@ -573,7 +584,7 @@ r.get('/backup', ADMIN, async (req, res) => {
     dump.tables[t] = rows;
   }
   await q("INSERT INTO settings (skey, svalue) VALUES ('last_backup', ?) ON DUPLICATE KEY UPDATE svalue=VALUES(svalue)", [new Date().toISOString()]);
-  await audit(req, 'Downloaded backup (2FA ✓)', 'backup', null);
+  await audit(req, 'Downloaded backup', 'backup', null);
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Content-Disposition', `attachment; filename="anisha-backup-${new Date().toISOString().slice(0, 10)}.json"`);
   res.send(JSON.stringify(dump));
@@ -596,12 +607,12 @@ r.get('/customers-search', async (req, res) => {
   res.json(await q("SELECT id, code, name, mobile FROM users WHERE role='customer' AND deleted_at IS NULL AND (name LIKE ? OR mobile LIKE ? OR code LIKE ?) LIMIT 20", [like(req.query.q || ''), like(req.query.q || ''), like(req.query.q || '')]));
 });
 
-// own 2FA management
+// own password
 r.post('/me/password', async (req, res) => {
   const { current, next } = req.body || {};
   const u = await one('SELECT * FROM users WHERE id=?', [req.user.id]);
   if (!bcrypt.compareSync(String(current || ''), u.password_hash || '')) return res.status(400).json({ error: 'Current password is wrong' });
-  if (!next || String(next).length < 8) return res.status(400).json({ error: 'New password must be at least 8 characters' });
+  if (!next || String(next).length < 4) return res.status(400).json({ error: 'New password must be at least 4 characters' });
   await update('users', u.id, { password_hash: bcrypt.hashSync(String(next), 10) });
   await audit(req, 'Changed own password', 'user', u.id);
   ok(res);

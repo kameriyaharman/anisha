@@ -1,7 +1,7 @@
 (function () {
   const A = window.__APPLY;
   const STEPS = ['Service', 'Your details', 'Documents', 'Payment', 'Done'];
-  let cur = 2, appId = null, appNo = null, regToken = null;
+  let cur = 2, appId = null, appNo = null;
 
   function renderSteps() {
     const list = A.fee > 0 ? STEPS : STEPS.filter((s) => s !== 'Payment');
@@ -23,25 +23,18 @@
     if (p) { if (p.mobile) $('#lgMobile').value = p.mobile; if (p.name) $('#rgName').value = p.name; sessionStorage.removeItem('afs_prefill'); }
   } catch (e) { /* ignore */ }
 
-  // ---- OTP login
-  const err = (m) => { const e = $('#appErr'); e.textContent = m; e.style.display = m ? 'block' : 'none'; };
-  $('#lgSend') && $('#lgSend').addEventListener('click', async () => {
-    try {
-      const r = await api('/auth/otp/request', { method: 'POST', body: { mobile: $('#lgMobile').value } });
-      $('#otpWrap').style.display = '';
-      $('#regFields').style.display = r.registered ? 'none' : '';
-      if (r.dev_otp) { $('#devOtp').style.display = ''; $('#devOtp').textContent = `Test mode OTP: ${r.dev_otp} (SMS gateway not connected yet)`; }
-      $('#lgSend').textContent = 'Resend';
-      $('#lgOtp').focus();
-    } catch (e) { toast(e.message); }
-  });
+  // ---- login / register (mobile + password)
+  let mode = 'login';
+  $$('[data-m]').forEach((b) => b.addEventListener('click', () => {
+    mode = b.dataset.m; $$('[data-m]').forEach((x) => x.classList.toggle('on', x === b));
+    $('#regFields').style.display = mode === 'reg' ? '' : 'none'; $('#rgConsentW').style.display = mode === 'reg' ? 'flex' : 'none';
+    $('#lgVerify').innerHTML = mode === 'reg' ? 'Create account &amp; continue' : 'Login &amp; continue';
+  }));
   $('#lgVerify') && $('#lgVerify').addEventListener('click', async () => {
     try {
-      const city = $('#rgCity').value.split(',');
-      const body = { mobile: $('#lgMobile').value, otp: $('#lgOtp').value };
-      if ($('#regFields').style.display !== 'none') Object.assign(body, { name: $('#rgName').value, email: $('#rgEmail').value, city: city[0].trim(), district: (city[1] || city[0]).trim(), consent: $('#rgConsent').checked });
-      const r = await api('/auth/otp/verify', { method: 'POST', body });
-      if (r.needs_registration) { $('#regFields').style.display = ''; regToken = r.reg_token; toast('Please fill your name & city'); return; }
+      const body = { mobile: $('#lgMobile').value, password: $('#lgPass').value };
+      if (mode === 'reg') { const city = $('#rgCity').value.split(','); Object.assign(body, { name: $('#rgName').value, email: $('#rgEmail').value, city: city[0].trim(), district: (city[1] || city[0]).trim(), consent: $('#rgConsent').checked }); }
+      const r = await api(mode === 'reg' ? '/auth/register' : '/auth/login', { method: 'POST', body });
       done(r.user);
     } catch (e) { toast(e.message); }
   });

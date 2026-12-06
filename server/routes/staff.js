@@ -1,3 +1,4 @@
+const bcrypt = require('bcryptjs');
 // Staff app API — staff see ONLY applications assigned to them; team lead / admin see all.
 const express = require('express');
 const { q, one, insert, update } = require('../db');
@@ -21,6 +22,15 @@ async function canAccess(req, appId) {
 r.get('/me', async (req, res) => {
   const u = await one('SELECT u.id, u.code, u.name, u.mobile, u.email, u.role, s.department, s.services_handled, s.designation FROM users u LEFT JOIN staff_profiles s ON s.user_id=u.id WHERE u.id=?', [req.user.id]);
   res.json(u);
+});
+
+r.post('/me/password', async (req, res) => {
+  const { current, next } = req.body || {};
+  const u = await one('SELECT * FROM users WHERE id=?', [req.user.id]);
+  if (!bcrypt.compareSync(String(current || ''), u.password_hash || '')) return res.status(400).json({ error: 'Current password is wrong' });
+  if (!next || String(next).length < 4) return res.status(400).json({ error: 'New password must be at least 4 characters' });
+  await update('users', u.id, { password_hash: bcrypt.hashSync(String(next), 10) });
+  res.json({ ok: true });
 });
 
 r.get('/dashboard', async (req, res) => {

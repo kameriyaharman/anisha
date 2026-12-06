@@ -250,13 +250,14 @@
   async function openCustomer(id) {
     const u = await api('/admin/customers/' + id);
     modal(`${mh(`${esc(u.name)} · ${esc(u.code)}`, `Joined ${dt(u.created_at, 'y')} · ${esc(u.mobile || '')}`)}
-      <div class="g2"><div class="card"><h3>Profile <span class="r"><button class="btn sm" id="cEdit">Edit</button></span></h3><div class="kv"><span>Mobile</span><b>${esc(u.mobile)}</b><span>Email</span><b>${esc(u.email || '—')}</b><span>City / District</span><b>${esc(u.city || '—')} / ${esc(u.district || '—')}</b><span>Language</span><b>${esc(u.language)}</b><span>Status</span><b>${esc(u.status)}</b></div>
+      <div class="g2"><div class="card"><h3>Profile <span class="r">${S.me.role === 'admin' ? '<button class="btn sm" id="cPw">🔑 Password</button>' : ''}<button class="btn sm" id="cEdit">Edit</button></span></h3><div class="kv"><span>Mobile</span><b>${esc(u.mobile)}</b><span>Email</span><b>${esc(u.email || '—')}</b><span>City / District</span><b>${esc(u.city || '—')} / ${esc(u.district || '—')}</b><span>Language</span><b>${esc(u.language)}</b><span>Status</span><b>${esc(u.status)}</b></div>
         ${u.delete_requested_at ? `<div class="note" style="margin-top:10px">Deletion requested on ${dt(u.delete_requested_at, 'y')} <button class="btn sm red" id="cApprove">Approve deletion</button></div>` : ''}</div>
       <div class="card"><h3>Consent history</h3>${table([['Date', (r) => dt(r.created_at, 'y')], ['Version', 'version'], ['Purpose', 'purpose']], u.consents)}</div></div>
       <div class="card"><h3>Applications</h3>${table([['App ID', 'app_no'], ['Service', 'service_name'], ['Date', (r) => dt(r.submitted_at, 'y')], ['Status', (r) => statusBadge(r.status)], ['Staff', (r) => esc(r.staff_name || '—')]], u.applications, { onRow: (r) => openApp(r.id) })}</div>
       <div class="g2"><div class="card"><h3>Documents</h3>${table([['Document', 'doc_type'], ['App', 'app_no'], ['Status', (r) => statusBadge(r.status)]], u.documents)}</div>
       <div class="card"><h3>Payments</h3>${table([['Receipt', 'receipt_no'], ['Total', (r) => inr(r.total, 1)], ['Status', (r) => statusBadge(r.status)]], u.payments)}</div></div>`, true);
     $('#cEdit').onclick = () => formModal('Edit customer', [{ k: 'name', l: 'Name' }, { k: 'mobile', l: 'Mobile' }, { k: 'email', l: 'Email' }, { k: 'language', l: 'Language', t: 'select', o: [['en', 'English'], ['hi', 'Hindi'], ['or', 'Odia']] }, { k: 'city', l: 'City' }, { k: 'district', l: 'District' }, { k: 'address', l: 'Address', t: 'textarea', full: true }, { k: 'status', l: 'Status', t: 'select', o: ['active', 'disabled'] }], u, async (b) => { await api('/admin/customers/' + id, { method: 'PUT', body: b }); route(); });
+    if ($('#cPw')) $('#cPw').onclick = () => setPassword(u);
     if ($('#cApprove')) $('#cApprove').onclick = async () => { if (!confirm('Approve deletion? Personal data will be anonymised; financial records are retained.')) return; await api(`/admin/customers/${id}/approve-deletion`, { method: 'POST' }); closeModal(); route(); };
   }
 
@@ -272,24 +273,34 @@
     $$('[data-view]').forEach((b) => { b.onclick = () => viewDoc(b.dataset.view); });
   };
 
+  function setPassword(u) {
+    formModal(`Change password — ${esc(u.name)} ${u.code ? '(' + esc(u.code) + ')' : ''}`, [{ k: 'password', l: 'New password (min 4)', req: 1, full: true }], {}, async (b) => {
+      await api(`/admin/users/${u.id}/password`, { method: 'POST', body: { password: b.password } });
+    });
+  }
+
   // ---------------------------------------------------------------- staff & roles
   V.staff = async () => {
     const rows = await api('/admin/staff');
     $('#pgSub').textContent = 'Staff logins are created only by Admin';
-    view.innerHTML = `<div class="toolbar"><button class="btn gold" id="sNew">+ Create staff login</button></div><div class="card" style="padding:0">${table([['Staff ID', (r) => `<b>${esc(r.code)}</b>`], ['Name', 'name'], ['Mobile', 'mobile'], ['Role', (r) => r.role === 'teamlead' ? 'Team lead' : 'Staff'], ['Services', 'services_handled'], ['Open cases', 'open_cases'], ['Last login', (r) => dt(r.last_login_at, true)], ['Status', (r) => statusBadge(r.status === 'active' ? 'Active' : r.status)]], rows, { onRow: editStaff })}</div>`;
+    const admins = S.me.role === 'admin' ? await api('/admin/admins') : [];
+    view.innerHTML = `<div class="toolbar"><button class="btn gold" id="sNew">+ Create staff login</button></div>
+      ${admins.length ? `<div class="card"><h3>Admin users</h3>${table([['Name', 'name'], ['Mobile', 'mobile'], ['Email', 'email'], ['Last login', (r) => dt(r.last_login_at, true)], ['', (r) => `<button class="btn sm" data-apw="${r.id}">🔑 Change password</button>`]], admins)}</div>` : ''}
+      <div class="card" style="padding:0">${table([['Staff ID', (r) => `<b>${esc(r.code)}</b>`], ['Name', 'name'], ['Mobile', 'mobile'], ['Role', (r) => r.role === 'teamlead' ? 'Team lead' : 'Staff'], ['Services', 'services_handled'], ['Open cases', 'open_cases'], ['Last login', (r) => dt(r.last_login_at, true)], ['Status', (r) => statusBadge(r.status === 'active' ? 'Active' : r.status)]], rows, { onRow: editStaff })}</div>`;
     $('#sNew').onclick = () => editStaff(null);
+    $$('[data-apw]').forEach((b) => { b.onclick = () => setPassword(admins.find((a) => String(a.id) === b.dataset.apw)); });
   };
   const STAFF_F = [{ k: 'name', l: 'Name', req: 1 }, { k: 'mobile', l: 'Mobile', req: 1 }, { k: 'email', l: 'Email (team lead uses it to login to admin)' }, { k: 'role', l: 'Role', t: 'select', o: [['staff', 'Staff'], ['teamlead', 'Team lead']] }, { k: 'department', l: 'Department' }, { k: 'services_handled', l: 'Services handled' }, { k: 'designation', l: 'Designation' }];
   function editStaff(r) {
-    if (!r) return formModal('Create staff login', STAFF_F, { role: 'staff' }, async (b) => { const x = await api('/admin/staff', { method: 'POST', body: b }); alert(`Staff login created\n\nStaff ID: ${x.code}\nPassword: ${x.password}\n\nShare this securely. Staff can login in the ANISHA ONE staff app with Staff ID or mobile.`); route(); });
+    if (!r) return formModal('Create staff login', STAFF_F, { role: 'staff' }, async (b) => { const x = await api('/admin/staff', { method: 'POST', body: b }); alert(`Staff login created\n\nStaff ID: ${x.code}\nPassword: ${x.password}\n\nShare this securely. Staff can login in the ANISHA ONE app (Staff login) with Staff ID or mobile.`); route(); });
     formModal(`${r.code} · ${r.name}`, [...STAFF_F, { k: 'status', l: 'Status', t: 'select', o: ['active', 'disabled'] }], r, async (b) => { await api('/admin/staff/' + r.id, { method: 'PUT', body: b }); route(); },
-      { extra: '<button type="button" class="btn" id="sReset" style="margin-top:12px">🔑 Reset password</button>' });
-    $('#sReset').onclick = async () => { if (!confirm('Generate a new password?')) return; const x = await api(`/admin/staff/${r.id}/reset-password`, { method: 'POST' }); alert(`New password for ${r.code}: ${x.password}`); };
+      { extra: '<button type="button" class="btn" id="sReset" style="margin-top:12px">🔑 Change password</button>' });
+    $('#sReset').onclick = () => setPassword(r);
   }
 
   V.roles = async () => {
     const d = await api('/admin/roles');
-    const PK = [['view_customers', 'View customers'], ['assign_applications', 'Assign applications'], ['update_applications', 'Change status / remarks'], ['verify_documents', 'Verify documents'], ['payments', 'Payments & invoices'], ['commission', 'Commission, DSA, lenders'], ['export_data', 'Export data (2FA)'], ['settings', 'Settings, translations']];
+    const PK = [['view_customers', 'View customers'], ['assign_applications', 'Assign applications'], ['update_applications', 'Change status / remarks'], ['verify_documents', 'Verify documents'], ['payments', 'Payments & invoices'], ['commission', 'Commission, DSA, lenders'], ['export_data', 'Export data'], ['settings', 'Settings, translations']];
     const roles = ['admin', 'teamlead', 'staff', 'customer'];
     const get = (r, k) => (d.perms.find((p) => p.role === r && p.perm_key === k) || {}).scope || '';
     const lab = { all: '✓', assigned: 'Assigned', own: 'Own', view: 'View', '': '—' };
@@ -462,11 +473,11 @@
     const rows = await api(`/admin/reports/${st.type}?from=${st.from}&to=${st.to}`);
     const cols = rows.length ? Object.keys(rows[0]) : [];
     view.innerHTML = `<div class="g4" style="margin-bottom:12px">${R.slice(0, 8).map(([k, l]) => `<div class="catcard" data-r="${k}" style="${st.type === k ? 'border-color:var(--gold);background:#fffbea' : ''}"><b>${l}</b></div>`).join('')}</div>
-      <div class="toolbar"><select id="rT">${opts(R, st.type)}</select><label style="margin:0">From</label><input type="date" id="rF" value="${st.from}" style="min-width:0"><label style="margin:0">To</label><input type="date" id="rTo" value="${st.to}" style="min-width:0"><button class="btn navy" id="rGo">Run</button><span style="flex:1"></span>${S.me.role === 'admin' ? '<button class="btn gold" id="rX">⬇ Excel (CSV) · 2FA</button><button class="btn" id="rP">⬇ PDF</button>' : ''}</div>
+      <div class="toolbar"><select id="rT">${opts(R, st.type)}</select><label style="margin:0">From</label><input type="date" id="rF" value="${st.from}" style="min-width:0"><label style="margin:0">To</label><input type="date" id="rTo" value="${st.to}" style="min-width:0"><button class="btn navy" id="rGo">Run</button><span style="flex:1"></span>${S.me.role === 'admin' ? '<button class="btn gold" id="rX">⬇ Excel (CSV)</button><button class="btn" id="rP">⬇ PDF</button>' : ''}</div>
       <div class="card" style="padding:0">${table(cols.map((c) => [c.replace(/_/g, ' '), (r) => /amount|fees|commission|revenue/.test(c) ? inr(r[c]) : /_at$/.test(c) ? dt(r[c], 'y') : esc(r[c])]), rows)}</div>`;
     $$('[data-r]').forEach((c) => { c.onclick = () => { st.type = c.dataset.r; route(); }; });
     $('#rGo').onclick = () => { st.type = $('#rT').value; st.from = $('#rF').value; st.to = $('#rTo').value; route(); };
-    if ($('#rX')) $('#rX').onclick = async () => { const code = prompt('Enter your 6-digit 2FA code to export'); if (!code) return; try { const blob = await api(`/admin/export/${st.type}?from=${st.from}&to=${st.to}&code=${encodeURIComponent(code)}`); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `anisha-${st.type}.csv`; a.click(); toast('Exported ✓'); } catch (e) { toast(e.message); } };
+    if ($('#rX')) $('#rX').onclick = async () => { try { const blob = await api(`/admin/export/${st.type}?from=${st.from}&to=${st.to}`); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `anisha-${st.type}.csv`; a.click(); toast('Exported ✓'); } catch (e) { toast(e.message); } };
     if ($('#rP')) $('#rP').onclick = () => { const w = window.open('', '_blank'); w.document.write(`<html><head><title>Report</title><style>body{font-family:Arial;padding:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px;font-size:12px;text-align:left}</style></head><body><h2>ANISHA ONE — ${esc(R.find((x) => x[0] === st.type)[1])}</h2><p>${esc(st.from || 'start')} → ${esc(st.to || 'today')}</p>${$('.view table') ? $('.view table').outerHTML : ''}<script>window.print()<\/script></body></html>`); w.document.close(); };
   };
 
@@ -481,10 +492,10 @@
   // ---------------------------------------------------------------- security / audit / backup
   V.security = async () => {
     const s = await api('/admin/settings');
-    const rows = [['otp_login', 'OTP login (customers)', ['ON', 'OFF']], ['admin_2fa', 'Admin 2-factor authentication', ['ON']], ['session_expiry_min', 'Session expiry (minutes, staff & admin)', null], ['rate_limiting', 'API rate limiting', ['ON']], ['encryption', 'Encryption in transit & at rest', ['ON']], ['contacts_access', 'No access to contacts / call logs', ['Enforced (no access)']], ['consent_version', 'Consent version', null]];
+    const rows = [['session_expiry_min', 'Session expiry (minutes, staff & admin)', null], ['rate_limiting', 'API rate limiting', ['ON']], ['encryption', 'Encryption in transit & at rest', ['ON']], ['contacts_access', 'No access to contacts / call logs', ['Enforced (no access)']], ['consent_version', 'Consent version', null]];
     view.innerHTML = `<div class="g2"><div class="card"><h3>Privacy &amp; security settings</h3>${rows.map(([k, l, o]) => `<div class="switch"><span>${l}</span>${o ? `<select data-k="${k}" style="width:auto">${opts(o, s[k])}</select>` : `<input data-k="${k}" value="${esc(s[k] || '')}" style="width:110px">`}</div>`).join('')}</div>
       <div class="card"><h3>Business contact details</h3>${[['phone', 'Phone'], ['whatsapp', 'WhatsApp (with 91)'], ['email', 'Email'], ['office_address', 'Office address']].map(([k, l]) => `<label>${l}</label><input data-k="${k}" value="${esc(s[k] || '')}">`).join('')}
-      <h3 style="margin-top:20px">My password</h3><input id="pC" type="password" placeholder="Current password"><input id="pN" type="password" placeholder="New password (min 8)" style="margin-top:8px"><button class="btn navy" id="pGo" style="margin-top:8px">Change password</button></div></div>`;
+      <h3 style="margin-top:20px">My password</h3><input id="pC" type="password" placeholder="Current password"><input id="pN" type="password" placeholder="New password (min 4)" style="margin-top:8px"><button class="btn navy" id="pGo" style="margin-top:8px">Change password</button></div></div>`;
     $$('[data-k]').forEach((el) => { el.onchange = async () => { await api('/admin/settings', { method: 'PUT', body: { [el.dataset.k]: el.value } }); toast('Saved ✓'); }; });
     $('#pGo').onclick = async () => { try { await api('/admin/me/password', { method: 'POST', body: { current: $('#pC').value, next: $('#pN').value } }); toast('Password changed ✓'); $('#pC').value = $('#pN').value = ''; } catch (e) { toast(e.message); } };
   };
@@ -497,9 +508,9 @@
   V.backup = async () => {
     const s = await api('/admin/settings');
     view.innerHTML = `<div class="g2"><div class="card"><h3>💾 Backup</h3><p>Database: <b>Railway MySQL</b> — enable daily volume backups in Railway → MySQL service → Backups.</p><p>Last manual export: <b>${s.last_backup ? dt(s.last_backup, true) : 'never'}</b></p>
-      <button class="btn gold" id="bGo">⬇ Download full backup (JSON) · 2FA</button><p class="small muted">Passwords and 2FA secrets are excluded. Uploaded documents are stored encrypted on the Railway volume.</p></div>
+      <button class="btn gold" id="bGo">⬇ Download full backup (JSON)</button><p class="small muted">Passwords are excluded. Uploaded documents are stored encrypted on the Railway volume.</p></div>
       <div class="card"><h3>Restore</h3><p class="small">Restore is done by a developer from a backup file / Railway snapshot to avoid accidental data loss. Run a restore test on a copy of the database every month.</p></div></div>`;
-    $('#bGo').onclick = async () => { const code = prompt('Enter your 6-digit 2FA code'); if (!code) return; try { const blob = await api('/admin/backup?code=' + encodeURIComponent(code)); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `anisha-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); toast('Backup downloaded ✓'); route(); } catch (e) { toast(e.message); } };
+    $('#bGo').onclick = async () => { try { const blob = await api('/admin/backup'); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `anisha-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); toast('Backup downloaded ✓'); route(); } catch (e) { toast(e.message); } };
   };
 
   // ------------------------------------------------------------------ global search
@@ -518,7 +529,6 @@
   document.addEventListener('click', (e) => { if (!e.target.closest('.gsearch')) $('#gres').style.display = 'none'; });
 
   // ------------------------------------------------------------------ auth
-  let setupToken = null;
   function showLogin(msg) {
     $('#app').style.display = 'none'; $('#login').style.display = 'flex';
     if (msg) { $('#lErr').textContent = msg; $('#lErr').style.display = 'block'; }
@@ -526,13 +536,8 @@
   function logout(msg) { S.token = null; try { sessionStorage.removeItem('adm_token'); } catch (e) { /* ignore */ } showLogin(msg); }
   $('#lf').onsubmit = async (e) => {
     e.preventDefault(); $('#lErr').style.display = 'none';
-    try {
-      const body = setupToken ? { setup_token: setupToken, code: $('#lC').value } : { email: $('#lE').value, password: $('#lP').value, code: $('#lC').value || undefined };
-      const r = await api('/auth/admin/login', { method: 'POST', body });
-      if (r.setup_2fa) { setupToken = r.setup_token; $('#lStep1').style.display = 'none'; $('#lSetup').style.display = ''; $('#lQr').src = r.qr; $('#lSecret').textContent = 'Or enter key manually: ' + r.secret; $('#lCode').style.display = ''; $('#lBtn').textContent = 'Verify & login'; $('#lC').focus(); return; }
-      if (r.need_code) { $('#lCode').style.display = ''; $('#lC').focus(); $('#lBtn').textContent = 'Verify & login'; return; }
-      setToken(r.token); setupToken = null; start();
-    } catch (er) { $('#lErr').textContent = er.message; $('#lErr').style.display = 'block'; }
+    try { const r = await api('/auth/admin/login', { method: 'POST', body: { login: $('#lE').value, password: $('#lP').value } }); setToken(r.token); $('#lP').value = ''; start(); }
+    catch (er) { $('#lErr').textContent = er.message; $('#lErr').style.display = 'block'; }
   };
   $('#meBtn').onclick = () => { if (confirm(`Logged in as ${S.me.name} (${S.me.role}). Logout?`)) logout(); };
 

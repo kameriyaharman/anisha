@@ -98,9 +98,11 @@
       <label>Address</label><textarea id="pA" rows="2">${esc(me.address || '')}</textarea>
       <label>Language</label><select id="pL"><option value="en">English</option><option value="hi">हिंदी</option><option value="or">ଓଡ଼ିଆ</option></select>
       <button class="btn btn-navy" id="pS" style="margin-top:12px">Save</button>
+      <hr style="margin:20px 0;border:0;border-top:1px solid var(--line)"><h3>Change password</h3><label>Current password</label><input id="pwC" type="password"><label>New password</label><input id="pwN" type="password" placeholder="Min 4 characters"><button class="btn btn-light" id="pwGo" style="margin-top:10px">Change password</button>
       <hr style="margin:20px 0;border:0;border-top:1px solid var(--line)"><button class="btn btn-light btn-sm" id="pDel">🗑 Delete account request</button>${me.delete_requested_at ? ' <span class="small muted">Requested on ' + fmtDate(me.delete_requested_at) + '</span>' : ''}</div>`;
     $('#pL').value = me.language;
     $('#pS').onclick = async () => { try { await api('/me', { method: 'PUT', body: { name: $('#pN').value, email: $('#pE').value, city: $('#pC').value, district: $('#pD').value, address: $('#pA').value, language: $('#pL').value } }); toast('Saved ✓'); } catch (e) { toast(e.message); } };
+    $('#pwGo').onclick = async () => { try { await api('/me/password', { method: 'POST', body: { current: $('#pwC').value, next: $('#pwN').value } }); toast('Password changed ✓'); $('#pwC').value = $('#pwN').value = ''; } catch (e) { toast(e.message); } };
     $('#pDel').onclick = async () => { if (!confirm('Request deletion of your account?')) return; const r = await api('/me/delete-request', { method: 'POST' }); toast(r.message); prof(); };
   }
 

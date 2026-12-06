@@ -1,18 +1,14 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const crypto = require('crypto');
-const { authenticator } = require('otplib');
-const QRCode = require('qrcode');
 const rateLimit = require('express-rate-limit');
 const { q, one, insert, update } = require('../db');
-const { sign, signTemp, verifyTemp } = require('../auth');
+const { sign } = require('../auth');
 const { parseJSON, nextCustomerCode, audit, normMobile, STATUSES } = require('../util');
 
 const r = express.Router();
-const otpLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: 8, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many attempts, try again in a few minutes' } });
+const formLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: 8, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many attempts, try again in a few minutes' } });
 const loginLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many attempts, try again later' } });
 
-const OTP_DEV = process.env.OTP_DEV_MODE !== 'false'; // until an SMS gateway is configured
 
 function localName(row, lang) {
   if (lang === 'hi' && row.name_hi) return row.name_hi;
@@ -59,7 +55,7 @@ r.get('/translations', async (req, res) => {
 r.get('/statuses', (req, res) => res.json(STATUSES));
 
 // ---- callback lead ----------------------------------------------------------
-r.post('/leads/callback', otpLimiter, async (req, res) => {
+r.post('/leads/callback', formLimiter, async (req, res) => {
   const { name, mobile, service, city } = req.body || {};
   const m = normMobile(mobile);
   if (!name || m.length !== 10) return res.status(400).json({ error: 'Please enter your name and a valid 10-digit mobile number' });
@@ -67,116 +63,79 @@ r.post('/leads/callback', otpLimiter, async (req, res) => {
   res.json({ ok: true, message: 'Thank you! Our expert will call you within 30 minutes (Mon–Sat 9:30 AM – 7 PM).' });
 });
 
-// ---- customer OTP login / registration --------------------------------------
-r.post('/auth/otp/request', otpLimiter, async (req, res) => {
-  const m = normMobile(req.body && req.body.mobile);
-  if (m.length !== 10) return res.status(400).json({ error: 'Enter a valid 10-digit mobile number' });
-  const code = String(crypto.randomInt(1000, 10000));
-  await insert('otp_codes', { mobile: m, code_hash: bcrypt.hashSync(code, 8), expires_at: new Date(Date.now() + 5 * 60 * 1000) });
-  const existing = await one("SELECT id FROM users WHERE mobile=? AND role='customer' AND deleted_at IS NULL", [m]);
-  // TODO: send via SMS gateway when SMS keys are configured.
-  res.json({ ok: true, registered: !!existing, ...(OTP_DEV ? { dev_otp: code, note: 'Test mode: SMS gateway not connected yet, OTP shown here.' } : {}) });
-});
+// ---- customer: mobile + password ------------------------------------------
+function userOut(u) { return { id: u.id, code: u.code, name: u.name, mobile: u.mobile, email: u.email, language: u.language, role: u.role }; }
+function setCookie(req, res, token) { res.cookie('afs_token', token, { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: 30 * 864e5 }); }
 
-r.post('/auth/otp/verify', otpLimiter, async (req, res) => {
+r.post('/auth/register', loginLimiter, async (req, res) => {
   const b = req.body || {};
   const m = normMobile(b.mobile);
-  const row = await one('SELECT * FROM otp_codes WHERE mobile=? AND used=0 AND expires_at > NOW() ORDER BY id DESC LIMIT 1', [m]);
-  if (!row) return res.status(400).json({ error: 'OTP expired. Please request a new one.' });
-  if (row.attempts >= 5) return res.status(400).json({ error: 'Too many wrong attempts. Request a new OTP.' });
-  if (!bcrypt.compareSync(String(b.otp || ''), row.code_hash)) {
-    await update('otp_codes', row.id, { attempts: row.attempts + 1 });
-    return res.status(400).json({ error: 'Wrong OTP' });
-  }
-  let user = await one("SELECT * FROM users WHERE mobile=? AND role='customer' AND deleted_at IS NULL", [m]);
-  if (!user) {
-    if (!b.name) {
-      // OTP correct but new user: keep OTP valid so the registration form can finish.
-      return res.json({ needs_registration: true, reg_token: signTemp({ mobile: m }, '15m') });
-    }
-    if (!b.consent) return res.status(400).json({ error: 'Please agree to the Terms & Privacy Policy' });
-    const id = await insert('users', { role: 'customer', code: await nextCustomerCode(), name: String(b.name).slice(0, 120), mobile: m, email: b.email || null, language: ['en', 'hi', 'or'].includes(b.language) ? b.language : 'en' });
-    await insert('user_profiles', { user_id: id, city: b.city || null, district: b.district || null, state: b.state || null });
-    const cv = await one("SELECT svalue FROM settings WHERE skey='consent_version'");
-    await insert('consent_records', { user_id: id, version: cv ? cv.svalue : 'v1.2', purpose: 'Account creation & processing of service requests', ip: req.ip });
-    user = await one('SELECT * FROM users WHERE id=?', [id]);
-  }
-  await update('otp_codes', row.id, { used: 1 });
+  if (m.length !== 10) return res.status(400).json({ error: 'Enter a valid 10-digit mobile number' });
+  if (!b.name || !String(b.name).trim()) return res.status(400).json({ error: 'Full name is required' });
+  if (!b.password || String(b.password).length < 4) return res.status(400).json({ error: 'Password must be at least 4 characters' });
+  if (!b.consent) return res.status(400).json({ error: 'Please agree to the Terms & Privacy Policy' });
+  const ex = await one("SELECT * FROM users WHERE mobile=? AND role='customer' AND deleted_at IS NULL", [m]);
+  if (ex && ex.password_hash) return res.status(400).json({ error: 'This mobile number is already registered. Please login.' });
+  if (ex) return res.status(400).json({ error: 'This mobile number already has an account created by our office. Please call 8908090002 to get your password.' });
+  const id = await insert('users', { role: 'customer', code: await nextCustomerCode(), name: String(b.name).slice(0, 120), mobile: m, email: b.email || null, password_hash: bcrypt.hashSync(String(b.password), 10), language: ['en', 'hi', 'or'].includes(b.language) ? b.language : 'en' });
+  await insert('user_profiles', { user_id: id, city: b.city || null, district: b.district || null, state: b.state || null });
+  const user = await one('SELECT * FROM users WHERE id=?', [id]);
+  const cv = await one("SELECT svalue FROM settings WHERE skey='consent_version'");
+  await insert('consent_records', { user_id: user.id, version: cv ? cv.svalue : 'v1.2', purpose: 'Account creation & processing of service requests', ip: req.ip });
   await update('users', user.id, { last_login_at: new Date() });
   const token = sign(user);
-  res.cookie('afs_token', token, { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: 30 * 864e5 });
-  res.json({ token, user: { id: user.id, code: user.code, name: user.name, mobile: user.mobile, email: user.email, language: user.language, role: 'customer' } });
+  setCookie(req, res, token);
+  res.json({ token, user: userOut(user) });
 });
 
-// finish registration after OTP verified (used by app/web when needs_registration)
-r.post('/auth/register', otpLimiter, async (req, res) => {
-  const b = req.body || {};
-  let p;
-  try { p = verifyTemp(b.reg_token); } catch { return res.status(400).json({ error: 'Session expired, verify OTP again' }); }
-  if (!b.name) return res.status(400).json({ error: 'Full name is required' });
-  if (!b.consent) return res.status(400).json({ error: 'Please agree to the Terms & Privacy Policy' });
-  let user = await one("SELECT * FROM users WHERE mobile=? AND role='customer' AND deleted_at IS NULL", [p.mobile]);
-  if (!user) {
-    const id = await insert('users', { role: 'customer', code: await nextCustomerCode(), name: String(b.name).slice(0, 120), mobile: p.mobile, email: b.email || null, language: ['en', 'hi', 'or'].includes(b.language) ? b.language : 'en' });
-    await insert('user_profiles', { user_id: id, city: b.city || null, district: b.district || null, state: b.state || null });
-    const cv = await one("SELECT svalue FROM settings WHERE skey='consent_version'");
-    await insert('consent_records', { user_id: id, version: cv ? cv.svalue : 'v1.2', purpose: 'Account creation & processing of service requests', ip: req.ip });
-    user = await one('SELECT * FROM users WHERE id=?', [id]);
-  }
-  const token = sign(user);
-  res.cookie('afs_token', token, { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: 30 * 864e5 });
-  res.json({ token, user: { id: user.id, code: user.code, name: user.name, mobile: user.mobile, email: user.email, language: user.language, role: 'customer' } });
+r.post('/auth/login', loginLimiter, async (req, res) => {
+  const { mobile, password } = req.body || {};
+  const m = normMobile(mobile);
+  const u = await one("SELECT * FROM users WHERE mobile=? AND role='customer' AND deleted_at IS NULL", [m]);
+  if (u && !u.password_hash) return res.status(400).json({ error: 'Password not set for this number yet. Please call 8908090002 — our office will share your password.' });
+  if (!u || !bcrypt.compareSync(String(password || ''), u.password_hash)) return res.status(401).json({ error: 'Wrong mobile number or password' });
+  if (u.status !== 'active') return res.status(403).json({ error: 'Account disabled — please contact support' });
+  await update('users', u.id, { last_login_at: new Date() });
+  const token = sign(u);
+  setCookie(req, res, token);
+  res.json({ token, user: userOut(u) });
 });
 
 r.post('/auth/logout', (req, res) => { res.clearCookie('afs_token'); res.json({ ok: true }); });
 
-// ---- staff login (ID / mobile + password) ------------------------------------
+// ---- staff login (Staff ID / mobile + password) ------------------------------
 r.post('/auth/staff/login', loginLimiter, async (req, res) => {
   const { login, password } = req.body || {};
   const l = String(login || '').trim();
   const u = await one("SELECT * FROM users WHERE role IN ('staff','teamlead') AND deleted_at IS NULL AND (code=? OR mobile=? OR email=?)", [l.toUpperCase(), normMobile(l), l.toLowerCase()]);
   if (!u || !u.password_hash || !bcrypt.compareSync(String(password || ''), u.password_hash)) {
     await insert('audit_logs', { actor: l || 'unknown', action: 'Failed staff login', ip: req.ip });
-    return res.status(401).json({ error: 'Wrong Staff ID or password' });
+    return res.status(401).json({ error: 'Wrong Staff ID / mobile or password' });
   }
   if (u.status !== 'active') return res.status(403).json({ error: 'Account disabled — contact admin' });
   await update('users', u.id, { last_login_at: new Date() });
   req.user = u;
   await audit(req, 'Staff login', 'user', u.id);
-  res.json({ token: sign(u), user: { id: u.id, code: u.code, name: u.name, role: u.role, mobile: u.mobile } });
+  res.json({ token: sign(u), user: userOut(u) });
 });
 
-// ---- admin login (email + password + mandatory 2FA) --------------------------
+// ---- admin / team lead login (mobile or email + password) -------------------
 r.post('/auth/admin/login', loginLimiter, async (req, res) => {
-  const { email, password, code, setup_token } = req.body || {};
-  // step 2b: confirm first-time 2FA setup
-  if (setup_token) {
-    let p; try { p = verifyTemp(setup_token); } catch { return res.status(400).json({ error: 'Setup expired, login again' }); }
-    const u = await one('SELECT * FROM users WHERE id=?', [p.uid]);
-    if (!authenticator.check(String(code || ''), p.secret)) return res.status(400).json({ error: 'Wrong 6-digit code' });
-    await update('users', u.id, { totp_secret: p.secret, totp_enabled: 1, last_login_at: new Date() });
-    req.user = u; await audit(req, 'Admin 2FA enabled & login', 'user', u.id);
-    return res.json({ token: sign(u), user: { id: u.id, name: u.name, role: u.role, email: u.email } });
-  }
-  const u = await one("SELECT * FROM users WHERE role IN ('admin','teamlead') AND deleted_at IS NULL AND email=?", [String(email || '').toLowerCase().trim()]);
+  const { login, email, password } = req.body || {};
+  const l = String(login || email || '').trim();
+  const u = await one("SELECT * FROM users WHERE role IN ('admin','teamlead') AND deleted_at IS NULL AND (mobile=? OR email=?)", [normMobile(l) || '-', l.toLowerCase()]);
   if (!u || !bcrypt.compareSync(String(password || ''), u.password_hash || '')) {
-    await insert('audit_logs', { actor: String(email || 'unknown'), action: 'Failed admin login', ip: req.ip });
-    return res.status(401).json({ error: 'Wrong email or password' });
+    await insert('audit_logs', { actor: l || 'unknown', action: 'Failed admin login', ip: req.ip });
+    return res.status(401).json({ error: 'Wrong mobile / email or password' });
   }
-  if (!u.totp_enabled) {
-    const secret = authenticator.generateSecret();
-    const uri = authenticator.keyuri(u.email, 'ANISHA ONE Admin', secret);
-    return res.json({ setup_2fa: true, setup_token: signTemp({ uid: u.id, secret }), secret, qr: await QRCode.toDataURL(uri) });
-  }
-  if (!code) return res.json({ need_code: true });
-  if (!authenticator.check(String(code), u.totp_secret)) return res.status(401).json({ error: 'Wrong 2FA code' });
+  if (u.status !== 'active') return res.status(403).json({ error: 'Account disabled' });
   await update('users', u.id, { last_login_at: new Date() });
-  req.user = u; await audit(req, 'Admin login (2FA ✓)', 'user', u.id);
-  res.json({ token: sign(u), user: { id: u.id, name: u.name, role: u.role, email: u.email } });
+  req.user = u; await audit(req, 'Admin login', 'user', u.id);
+  res.json({ token: sign(u), user: userOut(u) });
 });
 
 // ---- public tracking --------------------------------------------------------
-r.get('/track', otpLimiter, async (req, res) => {
+r.get('/track', formLimiter, async (req, res) => {
   const appNo = String(req.query.app_no || '').trim().toUpperCase();
   const m = normMobile(req.query.mobile);
   const a = await one(`SELECT a.id, a.app_no, a.status, a.submitted_at, a.customer_remark, a.pending_docs, s.name_en AS service, u.mobile
