@@ -15,7 +15,7 @@ h1,h2,h3{line-height:1.15;margin:0 0 .4em}h2{font-size:30px;color:#fff;font-weig
 .hdr .wrap{display:flex;align-items:center;gap:14px;min-height:84px;position:relative}
 .logo{display:flex;align-items:center;gap:14px}
 .logo .lbox{width:56px;height:56px;border-radius:14px;background:#fff;display:flex;align-items:center;justify-content:center;flex:none}
-.logo .lbox svg{width:32px;height:32px}
+.logo .lbox img{width:46px;height:46px;object-fit:contain}
 .logo b{display:block;color:#fff;font-size:18px;font-weight:800;letter-spacing:.2px;line-height:1.15;white-space:nowrap}
 .logo small{display:block;color:#dbe4f5;font-weight:500;font-size:13px;white-space:nowrap}
 .nav{display:flex;gap:0;margin-left:auto;flex-wrap:nowrap;align-items:center}
