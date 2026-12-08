@@ -22,6 +22,43 @@ async function runSchema() {
 const daysAgo = (d, h = 11, m = 0) => { const t = new Date(); t.setDate(t.getDate() - d); t.setHours(h, m, 0, 0); return t; };
 const daysAhead = (d) => { const t = new Date(); t.setDate(t.getDate() + d); return t.toISOString().slice(0, 10); };
 
+async function insertService(cid, catSlug, s, sort) {
+  const sid = await insert('services', {
+    category_id: cid, slug: s.slug, name_en: s.name_en, name_hi: s.name_hi, name_or: s.name_or,
+    tagline: s.tagline || null,
+    about: s.about || `Get expert help with ${s.name_en} — we tell you exactly what is needed, prepare and file it, and keep you updated until completion.`,
+    eligibility: s.eligibility || null, rate_text: s.rate_text || null, amount_text: s.amount_text || null, who_can_apply: s.who_can_apply || null,
+    fee: s.fee, fee_mrp: s.fee_mrp, gst_pct: 18, govt_fee_text: s.govt_fee_text || null,
+    processing_time: s.processing_time || (catSlug === 'loans' ? 'Lender-dependent' : catSlug === 'insurance' ? 'Same day quote' : '3–7 working days'),
+    documents: s.documents || cat.docSets[catSlug] || [], deliverables: s.deliverables || null, faqs: s.faqs || null, process_steps: s.process_steps || null,
+    compliance_note: cat.compliance[catSlug] || null, tags: s.tags || null, popular: s.popular || 0, sort,
+  });
+  let fsort = 0;
+  for (const f of s.fields || cat.fieldSets[catSlug] || []) {
+    await insert('service_fields', { service_id: sid, field_key: f.field_key, label: f.label, type: f.type, options: f.options || null, required: f.required || 0, condition_text: f.condition_text || null, sort: ++fsort });
+  }
+  return sid;
+}
+
+// Adds services that were added to catalog.js after the first seed (existing ones are never touched).
+async function addNewCatalogServices() {
+  for (const c of cat.categories) {
+    const cr = await one('SELECT id FROM service_categories WHERE slug=?', [c.slug]);
+    if (!cr) continue;
+    const list = cat.services[c.slug] || [];
+    for (let i = 0; i < list.length; i++) {
+      const s = list[i];
+      if (await one('SELECT id FROM services WHERE slug=?', [s.slug])) continue;
+      // place it right after the catalog item before it
+      let sort = 1;
+      if (i > 0) { const prev = await one('SELECT sort FROM services WHERE slug=?', [list[i - 1].slug]); if (prev) sort = prev.sort + 1; }
+      await q('UPDATE services SET sort=sort+1 WHERE category_id=? AND sort>=?', [cr.id, sort]);
+      await insertService(cr.id, c.slug, s, sort);
+      console.log(`[migrate] added new service ${s.slug}`);
+    }
+  }
+}
+
 async function seed() {
   const has = await one('SELECT COUNT(*) AS n FROM roles');
   if (has.n > 0) return false;
@@ -40,22 +77,7 @@ async function seed() {
     const cid = await insert('service_categories', { ...c, sort: ++csort, show_app: ['banking', 'accounting'].includes(c.slug) ? 0 : 1 });
     let ssort = 0;
     for (const s of cat.services[c.slug] || []) {
-      const docs = cat.docSets[c.slug] || [];
-      const sid = await insert('services', {
-        category_id: cid, slug: s.slug, name_en: s.name_en, name_hi: s.name_hi, name_or: s.name_or,
-        tagline: s.tagline || null,
-        about: s.about || `Get expert help with ${s.name_en} — we tell you exactly what is needed, prepare and file it, and keep you updated until completion.`,
-        eligibility: s.eligibility || null, rate_text: s.rate_text || null, amount_text: s.amount_text || null, who_can_apply: s.who_can_apply || null,
-        fee: s.fee, fee_mrp: s.fee_mrp, gst_pct: 18, govt_fee_text: s.govt_fee_text || null,
-        processing_time: s.processing_time || (c.slug === 'loans' ? 'Lender-dependent' : c.slug === 'insurance' ? 'Same day quote' : '3–7 working days'),
-        documents: docs, deliverables: s.deliverables || null, faqs: s.faqs || null, process_steps: s.process_steps || null,
-        compliance_note: cat.compliance[c.slug] || null, tags: s.tags || null, popular: s.popular || 0, sort: ++ssort,
-      });
-      serviceIds[s.slug] = sid;
-      let fsort = 0;
-      for (const f of cat.fieldSets[c.slug] || []) {
-        await insert('service_fields', { service_id: sid, field_key: f.field_key, label: f.label, type: f.type, options: f.options || null, required: f.required || 0, condition_text: f.condition_text || null, sort: ++fsort });
-      }
+      serviceIds[s.slug] = await insertService(cid, c.slug, s, ++ssort);
     }
   }
 
@@ -235,6 +257,7 @@ async function seed() {
 async function migrate() {
   await runSchema();
   await seed();
+  await addNewCatalogServices();
   await q("DELETE FROM settings WHERE skey IN ('otp_login','admin_2fa')");
   // Testing helper: TEST_PASSWORD_ALL=<pw> sets every user's password once (re-applies only if the value changes).
   const tp = process.env.TEST_PASSWORD_ALL;

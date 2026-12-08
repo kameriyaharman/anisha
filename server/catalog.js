@@ -108,7 +108,7 @@ const docSets = {
 };
 
 const compliance = {
-  loans: 'Approval, interest rate & sanction are decided by the lender. No guaranteed approval.',
+  loans: 'Approval, interest rate & sanction are decided by the lender / bank. No guaranteed approval.',
   insurance: 'Quote & policy issued only through authorized insurance partner.',
   tax: 'Filed through eligible & authorized professionals.',
   business: 'Handled by qualified professionals where required.',
@@ -123,6 +123,35 @@ const S = (slug, name_en, name_hi, name_or, fee, fee_mrp, extra = {}) => ({ slug
 const services = {
   loans: [
     S('personal-loan', 'Personal Loan', 'पर्सनल लोन', 'ବ୍ୟକ୍ତିଗତ ଋଣ', 0, 0, { rate_text: 'From 10.5%', amount_text: '₹50K – ₹25L', who_can_apply: 'Salaried / self-employed, CIBIL 700+', tags: 'salaried unsecured', popular: 1, eligibility: 'Age 21–60 · salaried / self-employed · regular income' }),
+    S('instant-personal-loan', 'Instant Personal Loan', 'इंस्टेंट पर्सनल लोन', 'ତତକ୍ଷଣାତ୍ ବ୍ୟକ୍ତିଗତ ଋଣ', 0, 0, { rate_text: 'From 12%', amount_text: '₹10K – ₹5L', who_can_apply: 'Salaried, CIBIL 700+ · disbursal in 24–48 hrs', tags: 'salaried unsecured', popular: 1,
+      tagline: 'Quick paperless personal loan — approval in minutes, money in 24–48 hours',
+      eligibility: 'Age 21–58 · salaried with min ₹15,000/month in-hand · CIBIL 700+',
+      processing_time: '24–48 hours (lender-dependent)',
+      documents: ['PAN card', 'Aadhaar card', 'Last 3 months salary slips', 'Bank statement (3 months)'],
+      fields: [
+        { field_key: 'employment_type', label: 'Employment type', type: 'dropdown', required: 1, options: ['Salaried', 'Self-employed professional'] },
+        { field_key: 'monthly_income', label: 'Monthly in-hand income', type: 'amount', required: 1 },
+        { field_key: 'loan_amount', label: 'Loan amount required', type: 'amount', required: 1 },
+        { field_key: 'tenure', label: 'Preferred tenure', type: 'dropdown', options: ['6 months', '12 months', '24 months', '36 months', '48 months', '60 months'] },
+        { field_key: 'existing_emi', label: 'Existing EMI', type: 'amount' },
+        { field_key: 'employer', label: 'Company / employer name', type: 'text' },
+        { field_key: 'pin', label: 'PIN code', type: 'text', required: 1 },
+      ] }),
+    S('credit-card', 'Credit Card', 'क्रेडिट कार्ड', 'କ୍ରେଡିଟ କାର୍ଡ', 0, 0, { rate_text: 'Lifetime free options', amount_text: 'Cards from top banks', who_can_apply: 'Salaried / self-employed, CIBIL 700+', tags: 'salaried business unsecured', popular: 1,
+      tagline: 'Compare and apply for credit cards from top banks — shopping, fuel, travel & cashback cards',
+      eligibility: 'Age 21–60 · regular income (salaried / self-employed) · CIBIL 700+ preferred',
+      processing_time: '7–15 working days (bank-dependent)',
+      about: 'We help you choose the right credit card for your income and spending — lifetime-free, cashback, fuel, shopping or travel — and apply with partner banks. Approval, credit limit and charges are decided by the issuing bank.',
+      documents: ['PAN card', 'Aadhaar card', 'Income proof (salary slips / ITR)', 'Bank statement (3 months)', 'Passport size photo'],
+      fields: [
+        { field_key: 'employment_type', label: 'Employment type', type: 'dropdown', required: 1, options: ['Salaried', 'Self-employed professional', 'Business owner'] },
+        { field_key: 'monthly_income', label: 'Monthly income', type: 'amount', required: 1 },
+        { field_key: 'card_type', label: 'Card type wanted', type: 'dropdown', required: 1, options: ['Lifetime free', 'Cashback', 'Shopping', 'Fuel', 'Travel', 'Premium'] },
+        { field_key: 'preferred_bank', label: 'Preferred bank (optional)', type: 'text' },
+        { field_key: 'existing_cards', label: 'Already have a credit card?', type: 'dropdown', options: ['No', 'Yes — 1 card', 'Yes — 2 or more'] },
+        { field_key: 'employer', label: 'Company / business name', type: 'text' },
+        { field_key: 'pin', label: 'PIN code', type: 'text', required: 1 },
+      ] }),
     S('business-loan', 'Business Loan', 'बिज़नेस लोन', 'ବ୍ୟବସାୟ ଋଣ', 0, 0, { rate_text: 'From 14%', amount_text: '₹1L – ₹50L', who_can_apply: '2+ yrs business, ITR & GST', tags: 'business unsecured', eligibility: 'Business running 2+ years with ITR & GST' }),
     S('home-loan', 'Home Loan', 'होम लोन', 'ଗୃହ ଋଣ', 0, 0, { rate_text: 'From 8.5%', amount_text: 'Up to ₹2 Cr', who_can_apply: 'Salaried & self-employed', tags: 'salaried business secured', popular: 1, eligibility: 'Salaried & self-employed, age 21–65' }),
     S('loan-against-property', 'Loan Against Property', 'प्रॉपर्टी पर लोन', 'ସମ୍ପତ୍ତି ବିରୋଧରେ ଋଣ', 0, 0, { rate_text: 'From 9.5%', amount_text: 'Up to 60% of value', who_can_apply: 'Residential / commercial property', tags: 'business secured' }),
