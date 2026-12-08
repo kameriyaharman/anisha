@@ -8,17 +8,19 @@
 <link rel="icon" href="/static/img/logo-af.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/css/site.css?v=3">
-<script src="/static/js/site.js?v=3" defer></script>
+<link rel="stylesheet" href="/static/css/site.css?v=4">
+<script src="/static/js/site.js?v=4" defer></script>
 </head>
 <body>
 <div class="topbar"><div class="wrap">
   <div class="left"><span>📞 <%= site.settings.phone %></span><span>✉ <%= site.settings.email %></span><span>🕘 Mon–Sat 9:30 AM – 7 PM</span></div>
-  <div class="right"><a class="track" href="/track">📲 Track Application</a><a href="<%= user ? '/my-account' : '/login' %>">👤 <%= user ? user.name.split(' ')[0] : 'Customer Login' %></a></div>
+  <div class="right"><a class="track" href="/track">📲 Track Application</a><a href="/join-our-staff">🤝 Join Our Staff</a><a href="<%= user ? '/my-account' : '/login' %>">👤 <%= user ? user.name.split(' ')[0] : 'Customer Login' %></a></div>
 </div></div>
 <header class="hdr"><div class="wrap">
-  <a class="logo" href="/"><img src="/static/img/logo-af.png" alt="Anisha Financial Services"><span><b>ANISHA</b><small>FINANCIAL SERVICES</small></span></a>
-  <button class="burger" onclick="document.querySelector('.nav').classList.toggle('open')" aria-label="Menu">☰</button>
-  <nav class="nav"><% nav.forEach(function(n){ %><a href="<%= n[0] %>" class="<%= (path===n[0] || (n[0]!=='/' && path.indexOf(n[0])===0)) ? 'on' : '' %>"><%= n[1] %></a><% }) %></nav>
-  <a class="btn btn-red btn-sm cta-btn" href="/#callback">Get Free Consultation</a>
+  <a class="logo" href="/"><span class="lbox"><svg viewBox="0 0 24 24" fill="none" stroke="#14305d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.5 12 4l9 5.5"/><path d="M4 10h16"/><path d="M6 10v7M10 10v7M14 10v7M18 10v7"/><path d="M3.5 20h17M4.5 17.5h15"/></svg></span><span><b>ANISHA FINANCIAL SERVICES</b><small>Your Trusted Financial Partner</small></span></a>
+  <button class="burger" onclick="document.querySelector('.nav').classList.toggle('open')" aria-label="Menu"><i></i><i></i></button>
+  <nav class="nav"><% nav.forEach(function(n){ %><a href="<%= n[0] %>" class="<%= (path===n[0] || (n[0]!=='/' && path.indexOf(n[0])===0)) ? 'on' : '' %>"><%= n[1] %></a><% }) %>
+    <div class="navbtns"><a class="btn pill-blue" href="<%= user ? '/my-account' : '/login?mode=reg' %>"><%= user ? 'My Account' : 'Customer Register' %></a><a class="btn pill-green" href="/join-our-staff">Join Our Staff</a></div>
+  </nav>
+  <div class="hbtns"><a class="btn pill-blue btn-sm" href="<%= user ? '/my-account' : '/login?mode=reg' %>"><%= user ? 'My Account' : 'Customer Register' %></a></div>
 </div></header>

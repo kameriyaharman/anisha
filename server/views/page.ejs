@@ -2,11 +2,15 @@
 <div class="pagehead"><div class="wrap"><div class="crumb"><a href="/">Home</a> › <%= title %></div><h1><%= title %></h1></div></div>
 <section class="blk"><div class="wrap prose" style="max-width:900px">
 <% if (page === 'about') { %>
-  <p><b>Anisha Financial Services</b> is a one stop solution for loans, insurance, taxation and business services. From ITR and GST to company registration, all types of loans, insurance, accounting and property documentation — <%= site.count %> services under one roof.</p>
+  <h2 style="margin-top:0;text-transform:uppercase">About Anisha Financial Services</h2>
+  <p style="font-size:22px;font-weight:700;color:var(--yellow);margin-top:0">Your Trust, Our Commitment</p>
+  <p>Welcome to <b>Anisha Financial Services</b>.</p>
+  <p>Anisha Financial Services is a customer-focused financial services provider committed to making financial and business-related services simple, accessible, and convenient for individuals, salaried professionals, small business owners, and entrepreneurs.</p>
+  <p>Our goal is to provide multiple financial solutions under one roof with transparent information, professional guidance, easy documentation, and customer-focused support.</p>
   <h2>Why customers choose us</h2>
   <ul class="ticks"><li>Clear process, documents list and fixed fee for every service</li><li>30+ bank &amp; NBFC partners — compare offers, no hidden charges</li><li>Upload documents from your phone, track live on website, app &amp; WhatsApp</li><li>Work done through eligible, authorized and qualified professionals</li><li>Your data stays private — encrypted storage and access logs</li></ul>
-  <h2>Our promise</h2><p><b>Your Trust, Our Commitment.</b> We Manage Today · You Enjoy Tomorrow.</p>
-  <p class="small muted">Loan approval and interest rates are decided by lenders. Insurance is offered only through authorized insurance partners. Mutual fund distribution through AMFI-registered distributors.</p>
+  <div class="joinbox" style="margin-top:26px"><div><h3>🤝 Join Our Staff</h3><p>Want to grow your career with us? Apply online.</p></div><a class="btn btn-green" href="/join-our-staff">Join Our Staff →</a></div>
+  <p class="small muted" style="margin-top:20px">Loan approval and interest rates are decided by lenders. Insurance is offered only through authorized insurance partners. Mutual fund distribution through AMFI-registered distributors.</p>
 <% } else if (page === 'contact') { %>
   <div class="grid2">
     <div class="card cb"><h3>Talk to us</h3><p>📞 <a href="tel:<%= site.settings.phone %>"><b><%= site.settings.phone %></b></a></p><p>✉ <a href="mailto:<%= site.settings.email %>"><%= site.settings.email %></a></p><p>📍 <%= site.settings.office_address %></p><p>🕘 Mon–Sat 9:30 AM – 7 PM</p><a class="btn btn-wa" href="https://wa.me/<%= site.settings.whatsapp %>" target="_blank" rel="noopener">💬 WhatsApp us</a></div>

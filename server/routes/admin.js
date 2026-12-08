@@ -23,6 +23,7 @@ r.get('/dashboard', async (req, res) => {
     (SELECT COUNT(*) FROM applications WHERE deleted_at IS NULL AND submitted_at >= ${m1}) + (SELECT COUNT(*) FROM callback_leads WHERE created_at >= ${m1}) AS leads_month,
     (SELECT COUNT(*) FROM applications WHERE deleted_at IS NULL AND status='Request Received') AS new_apps,
     (SELECT COUNT(*) FROM applications WHERE deleted_at IS NULL AND DATE(submitted_at)=CURDATE()) AS new_today,
+    (SELECT COUNT(*) FROM staff_applications WHERE status='New') AS join_new,
     (SELECT COUNT(*) FROM applications WHERE deleted_at IS NULL AND status IN ('Request Received','Under Review','Documents Required','Partner Assigned','Processing')) AS pending,
     (SELECT COUNT(*) FROM applications WHERE deleted_at IS NULL AND status='Documents Required') AS docs_required,
     (SELECT COUNT(*) FROM applications WHERE deleted_at IS NULL AND status='Completed' AND completed_at >= ${m1}) AS completed_month,
@@ -439,6 +440,8 @@ crud('complaints', 'complaints', ['issue', 'details', 'assigned_to', 'status', '
   search: ['t.cmp_no', 'u.name', 't.issue'], roleWrite: LEAD, order: 't.id DESC' });
 crud('callback-leads', 'callback_leads', ['name', 'mobile', 'service', 'city', 'status', 'assigned_to', 'notes'], {
   list: 'SELECT t.*, s.name AS assigned_name FROM callback_leads t LEFT JOIN users s ON s.id=t.assigned_to', search: ['t.name', 't.mobile', 't.service'], roleWrite: LEAD, order: 't.id DESC' });
+crud('join-requests', 'staff_applications', ['name', 'mobile', 'email', 'city', 'position', 'qualification', 'experience', 'message', 'status', 'notes'], {
+  list: 'SELECT * FROM staff_applications t', search: ['t.name', 't.mobile', 't.position', 't.city'], roleWrite: LEAD, order: 't.id DESC' });
 crud('translations', 'translations', ['tkey', 'en', 'hi', 'od'], { list: 'SELECT * FROM translations t', search: ['t.tkey', 't.en'], order: 't.tkey' });
 
 // =============================================================== payments & invoices

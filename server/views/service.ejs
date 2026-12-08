@@ -31,10 +31,10 @@
     </div>
     <div class="grid2" style="margin-top:18px">
       <div class="card cb"><h3>What you get</h3><ul class="ticks" style="margin-top:8px"><% deliver.forEach(function(d){ %><li><%= d %></li><% }) %></ul></div>
-      <div class="card cb"><h3>About this service</h3><p style="margin:8px 0 0;color:#3b4160"><%= svc.about %></p><% if (svc.compliance_note) { %><div class="note" style="margin-top:10px">⚖ <%= svc.compliance_note %></div><% } %></div>
+      <div class="card cb"><h3>About this service</h3><p style="margin:8px 0 0"><%= svc.about %></p><% if (svc.compliance_note) { %><div class="note" style="margin-top:10px">⚖ <%= svc.compliance_note %></div><% } %></div>
     </div>
     <% if (faqs.length) { %><h2 style="margin-top:26px;font-size:22px">FAQs</h2><div style="display:grid;gap:10px"><% faqs.forEach(function(f){ %><details class="faq"><summary><%= f[0] %></summary><p><%= f[1] %></p></details><% }) %></div><% } %>
-    <% if (related.length) { %><h2 style="margin-top:26px;font-size:22px">Related services</h2><div class="grid2"><% related.forEach(function(r){ %><a class="card cb" href="/<%= r.slug %>" style="padding:14px 18px;font-weight:700;color:var(--navy)"><%= r.name_en %> →</a><% }) %></div><% } %>
+    <% if (related.length) { %><h2 style="margin-top:26px;font-size:22px">Related services</h2><div class="grid2"><% related.forEach(function(r){ %><a class="card cb" href="/<%= r.slug %>" style="padding:14px 18px;font-weight:700"><%= r.name_en %> →</a><% }) %></div><% } %>
   </div>
   <aside class="sticky">
     <div class="card cb">

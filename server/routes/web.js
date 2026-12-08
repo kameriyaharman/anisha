@@ -19,7 +19,7 @@ async function site() {
 }
 
 const NAV = [
-  ['/', 'Home'], ['/loans', 'Loans'], ['/tax-gst', 'Tax & GST'], ['/business', 'Business Registration'], ['/insurance', 'Insurance'],
+  ['/', 'Home'], ['/loans', 'Loans'], ['/tax-gst', 'Tax & GST'], ['/business', 'Business'], ['/insurance', 'Insurance'],
   ['/accounting', 'Accounting'], ['/property', 'Property'], ['/tools', 'Tools'], ['/about', 'About'], ['/contact', 'Contact'],
 ];
 
@@ -52,7 +52,9 @@ r.get('/documents-required', async (req, res) => {
   render(res, 'page', { title: 'Documents required', page: 'documents', rows: cats.map((x) => ({ ...x, documents: parseJSON(x.documents, []) })) });
 });
 r.get('/track', async (req, res) => render(res, 'track', { title: 'Track application', appNo: req.query.app_no || '' }));
-r.get('/login', async (req, res) => render(res, 'login', { title: 'Customer login', next: req.query.next || '/my-account' }));
+r.get('/login', async (req, res) => render(res, 'login', { title: req.query.mode === 'reg' ? 'Customer registration' : 'Customer login', next: req.query.next || '/my-account', mode: req.query.mode === 'reg' ? 'reg' : 'login' }));
+r.get('/register', (req, res) => res.redirect('/login?mode=reg'));
+r.get('/join-our-staff', async (req, res) => render(res, 'join', { title: 'Join Our Staff' }));
 r.get('/logout', (req, res) => { res.clearCookie('afs_token'); res.redirect('/'); });
 r.get('/my-account', async (req, res) => {
   if (!req.user || req.user.role !== 'customer') return res.redirect('/login?next=/my-account');

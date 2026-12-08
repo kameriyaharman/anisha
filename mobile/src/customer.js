@@ -544,7 +544,7 @@ function Support() {
       <Header title="Contact & support" />
       <Screen>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-          {[['📞', 'Call Anisha', `tel:${PHONE}`], ['💬', 'WhatsApp', `https://wa.me/${WA}`], ['✉', 'Email', 'mailto:servicesanishafinancial@gmail.com'], ['📍', 'Office address', 'https://anishafinancial.in/contact']].map(([i, l, u]) => (
+          {[['📞', 'Call Anisha', `tel:${PHONE}`], ['💬', 'WhatsApp', `https://wa.me/${WA}`], ['✉', 'Email', 'mailto:info.anishafinancial@gmail.com'], ['📍', 'Office address', 'https://anishafinancial.in/contact']].map(([i, l, u]) => (
             <TouchableOpacity key={l} onPress={() => Linking.openURL(u)} style={[s.card, { width: '47%', alignItems: 'center', marginBottom: 0 }]}><Text style={{ fontSize: 24 }}>{i}</Text><Text style={{ fontWeight: '700', marginTop: 4 }}>{l}</Text></TouchableOpacity>
           ))}
         </View>

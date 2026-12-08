@@ -34,9 +34,9 @@
         ${a.pending_docs.length ? `<div class="note"><b>Pending from you:</b> ${a.pending_docs.map(esc).join(', ')}</div>` : ''}
         ${a.customer_remark ? `<p class="small"><b>Remark:</b> ${esc(a.customer_remark)}</p>` : ''}
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn btn-navy btn-sm" data-open="${a.id}">View details &amp; upload</button></div>
-      </div>`).join('') || '<div class="card cb">No active applications. <a href="/services" style="color:var(--red);font-weight:700">Apply for a service →</a></div>'}
+      </div>`).join('') || '<div class="card cb">No active applications. <a href="/services" class="lnk">Apply for a service →</a></div>'}
       <div class="card cb"><h3>All applications</h3><table class="t" style="margin-top:8px"><tr><th>ID</th><th>Service</th><th>Date</th><th>Status</th><th></th></tr>
-      ${list.map((a) => `<tr><td>${esc(a.app_no)}</td><td>${esc(a.service_name)}</td><td>${fmtDate(a.submitted_at)}</td><td>${badge(a.status)}</td><td><a href="#" data-open="${a.id}" style="color:var(--navy);font-weight:700">View ›</a></td></tr>`).join('')}</table></div>`;
+      ${list.map((a) => `<tr><td>${esc(a.app_no)}</td><td>${esc(a.service_name)}</td><td>${fmtDate(a.submitted_at)}</td><td>${badge(a.status)}</td><td><a href="#" data-open="${a.id}" class="lnk">View ›</a></td></tr>`).join('')}</table></div>`;
   }
 
   async function openApp(id) {
@@ -69,7 +69,7 @@
     const list = await api('/me/documents');
     main.innerHTML = `<div class="card cb"><h3>My documents</h3><div class="small muted">Stored privately · encrypted · only your assigned staff can view</div>
       <table class="t" style="margin-top:10px"><tr><th>Document</th><th>Application</th><th>Status</th><th>Uploaded</th><th></th></tr>
-      ${list.map((d) => `<tr><td><b>${esc(d.doc_type)}</b><div class="small muted">${esc(d.original_name)}</div></td><td>${esc(d.app_no || '')}</td><td>${esc(d.status)}</td><td>${fmtDate(d.created_at)}</td><td>${d.has_file ? `<a target="_blank" href="/api/documents/${d.id}/file" style="color:var(--navy);font-weight:700">View</a>` : ''}</td></tr>`).join('') || '<tr><td colspan="5">No documents yet</td></tr>'}</table></div>`;
+      ${list.map((d) => `<tr><td><b>${esc(d.doc_type)}</b><div class="small muted">${esc(d.original_name)}</div></td><td>${esc(d.app_no || '')}</td><td>${esc(d.status)}</td><td>${fmtDate(d.created_at)}</td><td>${d.has_file ? `<a target="_blank" href="/api/documents/${d.id}/file" class="lnk">View</a>` : ''}</td></tr>`).join('') || '<tr><td colspan="5">No documents yet</td></tr>'}</table></div>`;
   }
   async function rem() {
     const list = await api('/me/reminders');
@@ -84,7 +84,7 @@
   async function sup() {
     const [list, apps] = await Promise.all([api('/me/complaints'), api('/me/applications')]);
     main.innerHTML = `<div class="grid2"><div class="card cb"><h3>Contact &amp; support</h3>
-      <p>📞 <a href="tel:8908090002"><b>8908090002</b></a></p><p><a class="btn btn-wa btn-sm" href="https://wa.me/918908090002" target="_blank">💬 WhatsApp</a></p><p>✉ servicesanishafinancial@gmail.com</p></div>
+      <p>📞 <a href="tel:8908090002"><b>8908090002</b></a></p><p><a class="btn btn-wa btn-sm" href="https://wa.me/918908090002" target="_blank">💬 WhatsApp</a></p><p>✉ info.anishafinancial@gmail.com</p></div>
       <div class="card cb"><h3>Submit complaint</h3><label>Related to</label><select id="cApp"><option value="">General</option>${apps.map((a) => `<option value="${a.id}">${esc(a.app_no)} · ${esc(a.service_name)}</option>`).join('')}</select>
       <label>Details</label><textarea id="cDet" rows="3"></textarea><button class="btn btn-red" id="cGo" style="margin-top:10px">Submit</button></div></div>
       <div class="card cb" style="margin-top:16px"><h3>My complaints</h3><table class="t">${list.map((c) => `<tr><td>${esc(c.cmp_no)}</td><td>${esc(c.issue)}</td><td>${esc(c.app_no || '')}</td><td>${esc(c.status)}</td></tr>`).join('') || '<tr><td>None</td></tr>'}</table></div>`;

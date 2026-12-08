@@ -1,5 +1,6 @@
 <%- include('partials/header') %>
 <section class="blk alt"><div class="wrap" style="max-width:460px">
+  <h2 class="center" style="margin-bottom:16px">Customer Login / Register</h2>
   <div class="card cb">
     <div class="filters" style="margin-bottom:6px"><button class="on" data-m="login" type="button">Login</button><button data-m="reg" type="button">Create account</button></div>
     <form id="lf">
@@ -11,18 +12,19 @@
         <label>Language</label><select id="lg"><option value="en">English</option><option value="hi">हिंदी</option><option value="or">ଓଡ଼ିଆ</option></select>
       </div>
       <label>Password</label><input id="pw" type="password" required autocomplete="current-password" placeholder="Min 4 characters">
-      <label id="csw" style="display:none;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="cs" style="width:auto"> I agree to the <a href="/terms" target="_blank" style="color:var(--red)">Terms</a> &amp; <a href="/privacy-policy" target="_blank" style="color:var(--red)">Privacy Policy</a></label>
+      <label id="csw" style="display:none;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="cs" style="width:auto"> I agree to the <a href="/terms" target="_blank" class="lnk">Terms</a> &amp; <a href="/privacy-policy" target="_blank" class="lnk">Privacy Policy</a></label>
       <div class="err" id="le"></div>
       <button class="btn btn-red btn-block" id="go" style="margin-top:14px">Login</button>
     </form>
-    <p class="small muted center" style="margin-top:10px">Forgot password? Call <a href="tel:<%= site.settings.phone %>" style="color:var(--navy);font-weight:700"><%= site.settings.phone %></a></p>
+    <p class="small muted center" style="margin-top:10px">Forgot password? Call <a href="tel:<%= site.settings.phone %>" class="lnk"><%= site.settings.phone %></a></p>
   </div>
-  <p class="center small muted" style="margin-top:14px">Staff? Use the ANISHA ONE app → Staff login · <a href="/admin" style="color:var(--navy)">Admin login</a></p>
+  <p class="center small muted" style="margin-top:14px">Staff? Use the ANISHA ONE app → Staff login · <a href="/admin" class="lnk">Admin login</a></p>
 </div></section>
 <script>
 document.addEventListener('DOMContentLoaded', function(){
   var next = <%- JSON.stringify(next) %>, mode='login';
   $$('[data-m]').forEach(function(b){ b.onclick=function(){ mode=b.dataset.m; $$('[data-m]').forEach(function(x){x.classList.toggle('on',x===b);}); $('#reg').style.display=mode==='reg'?'':'none'; $('#csw').style.display=mode==='reg'?'flex':'none'; $('#go').textContent=mode==='reg'?'Create account':'Login'; $('#pw').autocomplete=mode==='reg'?'new-password':'current-password'; }; });
+  if (<%- JSON.stringify(mode) %> === 'reg') document.querySelector('[data-m=reg]').click();
   $('#lf').onsubmit = async function(e){ e.preventDefault(); $('#le').style.display='none';
     try{ var b={mobile:$('#m').value,password:$('#pw').value};
       if(mode==='reg'){ var c=$('#ct').value.split(','); Object.assign(b,{name:$('#nm').value,email:$('#em').value,city:c[0].trim(),district:(c[1]||c[0]).trim(),language:$('#lg').value,consent:$('#cs').checked}); }

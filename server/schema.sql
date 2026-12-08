@@ -450,3 +450,18 @@ CREATE TABLE IF NOT EXISTS settings (
   skey VARCHAR(60) PRIMARY KEY,
   svalue TEXT
 );
+
+CREATE TABLE IF NOT EXISTS staff_applications (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(120) NOT NULL,
+  mobile VARCHAR(15) NOT NULL,
+  email VARCHAR(160),
+  city VARCHAR(80),
+  position VARCHAR(80),
+  qualification VARCHAR(120),
+  experience VARCHAR(60),
+  message TEXT,
+  status VARCHAR(20) DEFAULT 'New',
+  notes TEXT,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);

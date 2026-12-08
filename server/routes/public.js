@@ -63,6 +63,16 @@ r.post('/leads/callback', formLimiter, async (req, res) => {
   res.json({ ok: true, message: 'Thank you! Our expert will call you within 30 minutes (Mon–Sat 9:30 AM – 7 PM).' });
 });
 
+// ---- Join Our Staff (career applications) ----------------------------------
+r.post('/join', formLimiter, async (req, res) => {
+  const b = req.body || {};
+  const m = normMobile(b.mobile);
+  if (!b.name || m.length !== 10) return res.status(400).json({ error: 'Please enter your name and a valid 10-digit mobile number' });
+  const cut = (v, n) => (v ? String(v).slice(0, n) : null);
+  await insert('staff_applications', { name: cut(b.name, 120), mobile: m, email: cut(b.email, 160), city: cut(b.city, 80), position: cut(b.position, 80), qualification: cut(b.qualification, 120), experience: cut(b.experience, 60), message: cut(b.message, 2000) });
+  res.json({ ok: true, message: 'Thank you for your interest! Our team will review your details and contact you.' });
+});
+
 // ---- customer: mobile + password ------------------------------------------
 function userOut(u) { return { id: u.id, code: u.code, name: u.name, mobile: u.mobile, email: u.email, language: u.language, role: u.role }; }
 function setCookie(req, res, token) { res.cookie('afs_token', token, { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: 30 * 864e5 }); }

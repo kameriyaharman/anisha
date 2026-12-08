@@ -74,14 +74,14 @@
 
   // ------------------------------------------------------------------ menu / routing
   const MENU = [
-    ['dashboard', '📊', 'Dashboard'], ['customers', '👥', 'Customers'], ['staff', '🧑‍💼', 'Staff'], ['roles', '🔐', 'Roles & Permissions'],
+    ['dashboard', '📊', 'Dashboard'], ['customers', '👥', 'Customers'], ['staff', '🧑‍💼', 'Staff'], ['join', '🤝', 'Join Our Staff'], ['roles', '🔐', 'Roles & Permissions'],
     ['categories', '🗂', 'Service Categories'], ['services', '🧩', 'Services & Forms'], ['applications', '📂', 'Applications / Leads'], ['documents', '📁', 'Documents'],
     ['partners', '🤝', 'Partners'], ['lenders', '🏦', 'Lenders & DSA Codes'], ['insurance', '🛡', 'Insurance Policies'], ['filings', '🧾', 'ITR / GST Tracking'],
     ['property', '🏠', 'Property Listings'], ['appointments', '📅', 'Appointments'], ['payments', '💳', 'Payments & Invoices'], ['commission', '💰', 'Commission'],
     ['notifications', '🔔', 'Notifications'], ['reports', '📈', 'Reports & Analytics'], ['complaints', '⚠', 'Complaints'], ['content', '📝', 'App Content'],
     ['languages', '🌐', 'Languages'], ['security', '🛡', 'Privacy & Security'], ['audit', '⏱', 'Audit Logs'], ['backup', '💾', 'Backup & Restore'],
   ];
-  const LEAD_OK = ['dashboard', 'customers', 'applications', 'documents', 'insurance', 'filings', 'property', 'appointments', 'payments', 'complaints', 'reports'];
+  const LEAD_OK = ['dashboard', 'customers', 'join', 'applications', 'documents', 'insurance', 'filings', 'property', 'appointments', 'payments', 'complaints', 'reports'];
   function renderMenu(cur) {
     const items = S.me.role === 'admin' ? MENU : MENU.filter((m) => LEAD_OK.includes(m[0]));
     $('#menu').innerHTML = items.map((m) => `<a data-k="${m[0]}" class="${m[0] === cur ? 'on' : ''}"><span>${m[1]}</span>${m[2]}</a>`).join('');
@@ -421,6 +421,11 @@
     cols: [['No.', (r) => `<b>${esc(r.cmp_no)}</b>`], ['Customer', 'customer_name'], ['Issue', 'issue'], ['Application', (r) => esc(r.app_no || '—')], ['Assigned', (r) => esc(r.assigned_name || 'Support')], ['Status', (r) => statusBadge(r.status)], ['Date', (r) => dt(r.created_at)]],
     fields: () => [{ k: 'issue', l: 'Issue' }, { k: 'assigned_to', l: 'Assigned to', t: 'select', o: S.lk.staff.map((s) => [s.id, s.name]), blank: 'Support' }, { k: 'details', l: 'Details', t: 'textarea', full: true }, { k: 'status', l: 'Status', t: 'select', o: ['Open', 'In progress', 'Resolved', 'Closed'] }, { k: 'resolution', l: 'Resolution', t: 'textarea', full: true }] });
 
+  V.join = crudView({ path: 'join-requests', title: 'Join request', canAdd: false, sub: 'Applications from the website "Join Our Staff" form',
+    cols: [['Date', (r) => dt(r.created_at, true)], ['Name', (r) => `<b>${esc(r.name)}</b>`], ['Mobile', (r) => `<a href="tel:${esc(r.mobile)}">${esc(r.mobile)}</a>`], ['City', 'city'], ['Position', 'position'], ['Experience', 'experience'], ['Status', (r) => statusBadge(r.status)]],
+    fields: () => [{ k: 'name', l: 'Name' }, { k: 'mobile', l: 'Mobile' }, { k: 'email', l: 'Email' }, { k: 'city', l: 'City' }, { k: 'position', l: 'Position' }, { k: 'qualification', l: 'Qualification' }, { k: 'experience', l: 'Experience' },
+      { k: 'status', l: 'Status', t: 'select', o: ['New', 'Contacted', 'Interview', 'Selected', 'Rejected'] }, { k: 'message', l: 'About / message', t: 'textarea', full: true }, { k: 'notes', l: 'Internal notes', t: 'textarea', full: true }] });
+
   V.languages = crudView({ path: 'translations', title: 'Translation', sub: 'Hindi, English & Odia text used in the app',
     cols: [['Key', (r) => `<code>${esc(r.tkey)}</code>`], ['English', 'en'], ['हिंदी', 'hi'], ['ଓଡ଼ିଆ', 'od']],
     fields: () => [{ k: 'tkey', l: 'Key', req: 1, full: true }, { k: 'en', l: 'English', full: true }, { k: 'hi', l: 'हिंदी', full: true }, { k: 'od', l: 'ଓଡ଼ିଆ', full: true }],
@@ -441,7 +446,7 @@
     const w = window.open('', '_blank');
     const gst = Number(p.gst);
     w.document.write(`<html><head><title>${esc(p.invoice_no)}</title><style>body{font-family:Arial,sans-serif;padding:40px;color:#1c2340}h1{color:#1b2472;margin:0}table{width:100%;border-collapse:collapse;margin-top:20px}td,th{border-bottom:1px solid #ddd;padding:10px;text-align:left}.r{text-align:right}</style></head><body>
-      <h1>ANISHA FINANCIAL SERVICES</h1><div>📞 8908090002 · servicesanishafinancial@gmail.com</div><hr>
+      <h1>ANISHA FINANCIAL SERVICES</h1><div>📞 8908090002 · info.anishafinancial@gmail.com</div><hr>
       <h2>Tax Invoice / Receipt</h2><p><b>Invoice:</b> ${esc(p.invoice_no)} &nbsp; <b>Receipt:</b> ${esc(p.receipt_no)} &nbsp; <b>Date:</b> ${dt(p.paid_at || p.created_at, 'y')}</p>
       <p><b>Customer:</b> ${esc(p.customer_name)} (${esc(p.customer_code)})<br><b>Application:</b> ${esc(p.app_no || '')}</p>
       <table><tr><th>Description</th><th class="r">Amount</th></tr><tr><td>${esc(p.service_name || 'Service')} — professional fee</td><td class="r">${inr(p.amount, 1)}</td></tr><tr><td>CGST 9%</td><td class="r">${inr(gst / 2, 1)}</td></tr><tr><td>SGST 9%</td><td class="r">${inr(gst / 2, 1)}</td></tr><tr><th>Total</th><th class="r">${inr(p.total, 1)}</th></tr><tr><td>Received (${esc(p.mode || '')})</td><td class="r">${inr(p.paid_amount, 1)}</td></tr></table>

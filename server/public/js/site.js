@@ -55,7 +55,7 @@
       $('#emiOut').textContent = inr(emi);
       $('#emiPr').textContent = 'Principal ' + inr(p); $('#emiIn').textContent = 'Interest ' + inr(interest);
       const pct = total ? (p / total) * 100 : 100;
-      $('#emiDonut').style.background = `conic-gradient(var(--navy) 0 ${pct}%, var(--yellow) ${pct}% 100%)`;
+      $('#emiDonut').style.background = `conic-gradient(var(--blue) 0 ${pct}%, var(--yellow) ${pct}% 100%)`;
     };
     ['#emiP', '#emiR', '#emiN'].forEach((s) => $(s).addEventListener('input', calc)); calc();
   }

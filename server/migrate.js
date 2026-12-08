@@ -246,7 +246,7 @@ async function seed() {
     { text: 'Home loan sanctioned from the best bank offer. Very transparent, no hidden charges.', by: 'Priya M., Teacher · Home Loan' },
     { text: 'ITR, project report and Udyam — all done by one team. Saves me a lot of time.', by: 'Arun T., Manufacturer · Tax & Business' }] });
 
-  for (const [k, v] of Object.entries({ session_expiry_min: '15', rate_limiting: 'ON', encryption: 'ON', contacts_access: 'Enforced (no access)', consent_version: 'v1.2', office_address: 'Office address (to add)', phone: '8908090002', whatsapp: '918908090002', email: 'servicesanishafinancial@gmail.com', last_backup: '' })) {
+  for (const [k, v] of Object.entries({ session_expiry_min: '15', rate_limiting: 'ON', encryption: 'ON', contacts_access: 'Enforced (no access)', consent_version: 'v1.2', office_address: 'Office address (to add)', phone: '8908090002', whatsapp: '918908090002', email: 'info.anishafinancial@gmail.com', last_backup: '' })) {
     await insert('settings', { skey: k, svalue: v });
   }
   await insert('audit_logs', { user_id: null, actor: 'System', action: 'Database initialised with seed data' });
@@ -259,6 +259,7 @@ async function migrate() {
   await seed();
   await addNewCatalogServices();
   await q("DELETE FROM settings WHERE skey IN ('otp_login','admin_2fa')");
+  await q("UPDATE settings SET svalue='info.anishafinancial@gmail.com' WHERE skey='email' AND svalue='servicesanishafinancial@gmail.com'");
   // Testing helper: TEST_PASSWORD_ALL=<pw> sets every user's password once (re-applies only if the value changes).
   const tp = process.env.TEST_PASSWORD_ALL;
   if (tp) {
