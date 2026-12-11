@@ -264,12 +264,17 @@ async function migrate() {
   const tp = process.env.TEST_PASSWORD_ALL;
   if (tp) {
     const done = await one("SELECT svalue FROM settings WHERE skey='test_pw_applied'");
-    const tag = require('crypto').createHash('sha256').update(tp).digest('hex').slice(0, 16);
+    const tag = require('crypto').createHash('sha256').update(tp + '|' + (process.env.TEST_PASSWORD_VERSION || '')).digest('hex').slice(0, 16);
     if (!done || done.svalue !== tag) {
       await q('UPDATE users SET password_hash=? WHERE deleted_at IS NULL', [bcrypt.hashSync(tp, 10)]);
       await q("INSERT INTO settings (skey, svalue) VALUES ('test_pw_applied', ?) ON DUPLICATE KEY UPDATE svalue=VALUES(svalue)", [tag]);
       console.log('[migrate] test password applied to all users');
     }
+    // log a quick check of the demo logins so problems show up in the deploy logs
+    const recent = await q("SELECT actor, action, created_at FROM audit_logs WHERE action LIKE '%password%' OR action LIKE 'Failed%' ORDER BY id DESC LIMIT 15");
+    recent.forEach((r) => console.log(`[login-check] audit: ${r.created_at} | ${r.actor} | ${r.action}`));
+    const users = await q("SELECT id, role, code, name, mobile, email, status, password_hash FROM users WHERE deleted_at IS NULL ORDER BY FIELD(role,'admin','teamlead','staff','customer'), id LIMIT 40");
+    users.forEach((u) => console.log(`[login-check] ${u.role} ${u.code || ''} ${u.mobile || ''} ${u.email || ''} status=${u.status} pw1234=${u.password_hash ? bcrypt.compareSync(tp, u.password_hash) : 'NO-PASSWORD'}`));
   }
 }
 
