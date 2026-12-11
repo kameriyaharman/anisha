@@ -6,6 +6,7 @@ const { parseJSON } = require('../util');
 const r = express.Router();
 
 let cache = { t: 0 };
+function clearSiteCache() { cache = { t: 0 }; }
 async function site() {
   if (Date.now() - cache.t < 60 * 1000) return cache.data;
   const cats = await q('SELECT * FROM service_categories WHERE active=1 AND show_web=1 ORDER BY sort');
@@ -85,3 +86,4 @@ r.get('/:slug', async (req, res, next) => {
 r.use(async (req, res) => { res.status(404); render(res, 'page', { title: 'Page not found', page: '404' }); });
 
 module.exports = r;
+module.exports.clearSiteCache = clearSiteCache;

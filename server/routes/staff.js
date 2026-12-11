@@ -43,7 +43,9 @@ r.get('/dashboard', async (req, res) => {
     FROM applications a WHERE a.deleted_at IS NULL ${s.sql}`, s.p);
   const fu = await q(`SELECT f.*, u.name AS customer_name FROM followups f LEFT JOIN users u ON u.id=f.customer_id
     WHERE f.staff_id=? AND f.done=0 AND DATE(f.due_at) <= CURDATE() ORDER BY f.due_at`, [req.user.id]);
+  const ls = await leadSummary(req.user.id);
   res.json({
+    leads: ls,
     assigned: c.assigned, new_apps: Number(c.new_apps || 0), pending_docs: Number(c.pending_docs || 0),
     completed: Number(c.completed || 0), completed_month: Number(c.completed_month || 0), followups_today: fu.length, today: fu,
   });
@@ -108,6 +110,41 @@ r.post('/applications/:id/documents', storage.upload.single('file'), async (req,
   await insert('document_access_logs', { document_id: id, user_id: req.user.id, action: 'uploaded (staff)', ip: req.ip });
   if (req.body.final) await notify(a.customer_id, { title: 'Document ready', body: `${req.body.doc_type} for ${a.app_no} is available in My Documents`, type: 'document' });
   res.json({ ok: true, id });
+});
+
+// ---- shared leads (staff → admin approval → incentive) ---------------------
+const LEAD_SELECT = `SELECT l.*, s.name_en AS service_name, a.app_no, a.status AS application_status FROM staff_leads l
+  LEFT JOIN services s ON s.id=l.service_id LEFT JOIN applications a ON a.id=l.application_id`;
+
+async function leadSummary(staffId) {
+  const r = await one(`SELECT COUNT(*) AS total, SUM(status='Pending') AS pending, SUM(status='Approved' OR status='Converted') AS approved, SUM(status='Rejected') AS rejected,
+    COALESCE(SUM(CASE WHEN status IN ('Approved','Converted') THEN incentive END),0) AS incentive_total,
+    COALESCE(SUM(CASE WHEN status IN ('Approved','Converted') AND incentive_status='Paid' THEN incentive END),0) AS incentive_paid
+    FROM staff_leads WHERE staff_id=?`, [staffId]);
+  return { total: r.total, pending: Number(r.pending || 0), approved: Number(r.approved || 0), rejected: Number(r.rejected || 0), incentive_total: Number(r.incentive_total), incentive_paid: Number(r.incentive_paid), incentive_due: Number(r.incentive_total) - Number(r.incentive_paid) };
+}
+
+r.get('/leads', async (req, res) => {
+  const list = await q(`${LEAD_SELECT} WHERE l.staff_id=? ORDER BY l.id DESC LIMIT 300`, [req.user.id]);
+  res.json({ summary: await leadSummary(req.user.id), leads: list });
+});
+
+r.post('/leads', async (req, res) => {
+  const b = req.body || {};
+  const m = String(b.mobile || '').replace(/\D/g, '').slice(-10);
+  if (!b.customer_name || m.length !== 10) return res.status(400).json({ error: 'Customer name and a valid 10-digit mobile are required' });
+  const last = await one("SELECT lead_no FROM staff_leads WHERE lead_no LIKE 'LD-%' ORDER BY id DESC LIMIT 1");
+  const n = last ? parseInt(last.lead_no.slice(3), 10) + 1 : 1;
+  const lead_no = 'LD-' + String(n).padStart(4, '0');
+  const id = await insert('staff_leads', { lead_no, staff_id: req.user.id, customer_name: String(b.customer_name).slice(0, 120), mobile: m, city: b.city ? String(b.city).slice(0, 80) : null, service_id: b.service_id || null, amount: Number(b.amount) || null, notes: b.notes ? String(b.notes).slice(0, 2000) : null });
+  const admins = await q("SELECT id FROM users WHERE role IN ('admin','teamlead') AND deleted_at IS NULL");
+  for (const a of admins) await notify(a.id, { title: 'New lead shared', body: `${lead_no} · ${b.customer_name} shared by ${req.user.name}`, type: 'lead' });
+  await audit(req, `Shared lead ${lead_no}`, 'staff_lead', id);
+  res.json({ ok: true, id, lead_no });
+});
+
+r.get('/services-list', async (req, res) => {
+  res.json(await q('SELECT s.id, s.name_en, c.name_en AS category FROM services s JOIN service_categories c ON c.id=s.category_id WHERE s.active=1 ORDER BY c.sort, s.sort'));
 });
 
 // ---- follow-ups -------------------------------------------------------------

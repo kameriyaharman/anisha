@@ -12,7 +12,7 @@ import * as St from './src/staff';
 const SCREENS = {
   Language: Cu.Language, Onboarding: Cu.Onboarding, Category: Cu.Category, Service: Cu.Service, ApplyForm: Cu.ApplyForm, ApplyDocs: Cu.ApplyDocs,
   ApplyReview: Cu.ApplyReview, Success: Cu.Success, Track: Cu.Track, Payment: Cu.Payment, EditProfile: Cu.EditProfile, MyAppsScreen: Cu.MyAppsScreen,
-  MyDocs: Cu.MyDocs, ChangePassword: Cu.ChangePassword, Payments: Cu.Payments, StaffApp: St.StaffApp, AddFollowup: St.AddFollowup,
+  MyDocs: Cu.MyDocs, ChangePassword: Cu.ChangePassword, Payments: Cu.Payments, StaffApp: St.StaffApp, AddFollowup: St.AddFollowup, ShareLead: St.ShareLead,
 };
 
 export default function App() {

@@ -13,7 +13,7 @@
 </head>
 <body>
 <div class="topbar"><div class="wrap">
-  <div class="left"><span>📞 <%= site.settings.phone %></span><span>✉ <%= site.settings.email %></span><span>🕘 Mon–Sat 9:30 AM – 7 PM</span></div>
+  <div class="left"><span>📞 <%= site.settings.phone %></span><span>✉ <%= site.settings.email %></span><span>🕘 <%= site.settings.office_hours || 'Mon–Sat 9:30 AM – 7 PM' %></span></div>
   <div class="right"><a class="track" href="/track">📲 Track Application</a><a href="/join-our-staff">🤝 Join Our Staff</a><a href="<%= user ? '/my-account' : '/login' %>">👤 <%= user ? user.name.split(' ')[0] : 'Customer Login' %></a></div>
 </div></div>
 <header class="hdr"><div class="wrap">

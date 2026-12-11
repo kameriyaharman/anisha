@@ -170,13 +170,30 @@ r.delete('/applications/:id', ADMIN, async (req, res) => {
 // =============================================================== customers
 r.get('/customers', async (req, res) => {
   let sql = `SELECT u.id, u.code, u.name, u.mobile, u.email, u.language, u.status, u.created_at, u.delete_requested_at, p.district, p.city,
-    (SELECT COUNT(*) FROM applications a WHERE a.customer_id=u.id AND a.deleted_at IS NULL) AS apps
+    (SELECT COUNT(*) FROM applications a WHERE a.customer_id=u.id AND a.deleted_at IS NULL) AS apps,
+    (SELECT GROUP_CONCAT(DISTINCT s.name_en SEPARATOR ', ') FROM applications a JOIN services s ON s.id=a.service_id WHERE a.customer_id=u.id AND a.deleted_at IS NULL) AS services,
+    (SELECT GROUP_CONCAT(DISTINCT st.name SEPARATOR ', ') FROM applications a JOIN users st ON st.id=a.assigned_staff_id WHERE a.customer_id=u.id AND a.deleted_at IS NULL) AS staff_names
     FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id WHERE u.role='customer' AND u.deleted_at IS NULL`;
   const p = [];
   if (req.query.q) { sql += ' AND (u.name LIKE ? OR u.mobile LIKE ? OR u.code LIKE ? OR p.district LIKE ?)'; p.push(like(req.query.q), like(req.query.q), like(req.query.q), like(req.query.q)); }
   if (req.query.deletion) sql += ' AND u.delete_requested_at IS NOT NULL';
+  if (req.query.service_id) { sql += ' AND u.id IN (SELECT customer_id FROM applications WHERE service_id=? AND deleted_at IS NULL)'; p.push(req.query.service_id); }
+  if (req.query.category_id) { sql += ' AND u.id IN (SELECT a.customer_id FROM applications a JOIN services s ON s.id=a.service_id WHERE s.category_id=? AND a.deleted_at IS NULL)'; p.push(req.query.category_id); }
+  if (req.query.staff_id) { sql += ' AND u.id IN (SELECT customer_id FROM applications WHERE assigned_staff_id=? AND deleted_at IS NULL)'; p.push(req.query.staff_id); }
   sql += ' ORDER BY u.id DESC LIMIT 500';
   res.json(await q(sql, p));
+});
+
+// customers filtered / grouped by service or staff
+r.get('/customers-by-service', async (req, res) => {
+  res.json(await q(`SELECT s.id, s.name_en AS service, c.name_en AS category, COUNT(DISTINCT a.customer_id) AS customers, COUNT(a.id) AS applications
+    FROM applications a JOIN services s ON s.id=a.service_id JOIN service_categories c ON c.id=s.category_id WHERE a.deleted_at IS NULL GROUP BY s.id ORDER BY c.sort, s.sort`));
+});
+r.get('/customers-by-staff', async (req, res) => {
+  res.json(await q(`SELECT u.id, u.code, u.name, sp.department, COUNT(DISTINCT a.customer_id) AS customers, COUNT(a.id) AS applications,
+      (SELECT COUNT(*) FROM staff_leads l WHERE l.staff_id=u.id) AS leads
+    FROM users u LEFT JOIN staff_profiles sp ON sp.user_id=u.id LEFT JOIN applications a ON a.assigned_staff_id=u.id AND a.deleted_at IS NULL
+    WHERE u.role IN ('staff','teamlead') AND u.deleted_at IS NULL GROUP BY u.id ORDER BY u.name`));
 });
 
 r.get('/customers/:id', async (req, res) => {
@@ -444,6 +461,64 @@ crud('join-requests', 'staff_applications', ['name', 'mobile', 'email', 'city', 
   list: 'SELECT * FROM staff_applications t', search: ['t.name', 't.mobile', 't.position', 't.city'], roleWrite: LEAD, order: 't.id DESC' });
 crud('translations', 'translations', ['tkey', 'en', 'hi', 'od'], { list: 'SELECT * FROM translations t', search: ['t.tkey', 't.en'], order: 't.tkey' });
 
+// =============================================================== staff shared leads
+r.get('/staff-leads', async (req, res) => {
+  let sql = `SELECT l.*, u.name AS staff_name, u.code AS staff_code, s.name_en AS service_name, a.app_no FROM staff_leads l JOIN users u ON u.id=l.staff_id
+    LEFT JOIN services s ON s.id=l.service_id LEFT JOIN applications a ON a.id=l.application_id WHERE 1=1`;
+  const p = [];
+  if (req.query.status) { sql += ' AND l.status=?'; p.push(req.query.status); }
+  if (req.query.staff_id) { sql += ' AND l.staff_id=?'; p.push(req.query.staff_id); }
+  if (req.query.q) { sql += ' AND (l.lead_no LIKE ? OR l.customer_name LIKE ? OR l.mobile LIKE ?)'; p.push(like(req.query.q), like(req.query.q), like(req.query.q)); }
+  const rows = await q(sql + ' ORDER BY l.id DESC LIMIT 500', p);
+  const sum = await one(`SELECT SUM(status='Pending') AS pending, SUM(status IN ('Approved','Converted')) AS approved, SUM(status='Rejected') AS rejected,
+    COALESCE(SUM(CASE WHEN status IN ('Approved','Converted') THEN incentive END),0) AS incentive_total,
+    COALESCE(SUM(CASE WHEN status IN ('Approved','Converted') AND incentive_status<>'Paid' THEN incentive END),0) AS incentive_due FROM staff_leads`);
+  res.json({ rows, summary: sum });
+});
+r.post('/staff-leads/:id/decision', async (req, res) => {
+  const l = await one('SELECT * FROM staff_leads WHERE id=?', [req.params.id]);
+  if (!l) return res.status(404).json({ error: 'Not found' });
+  const b = req.body || {};
+  const status = b.status === 'Rejected' ? 'Rejected' : 'Approved';
+  const incentive = status === 'Approved' ? Number(b.incentive || 0) : 0;
+  await update('staff_leads', l.id, { status: l.status === 'Converted' && status === 'Approved' ? 'Converted' : status, incentive, incentive_status: status === 'Approved' ? (b.incentive_status || (incentive > 0 ? 'Pending' : 'Not set')) : 'Not set', admin_remark: b.admin_remark || null, approved_by: req.user.id, approved_at: new Date() });
+  await notify(l.staff_id, { title: `Lead ${status.toLowerCase()}`, body: `${l.lead_no} · ${l.customer_name}${status === 'Approved' && incentive ? ` · Incentive ₹${incentive}` : ''}${b.admin_remark ? ' — ' + b.admin_remark : ''}`, type: 'lead' });
+  await audit(req, `Lead ${l.lead_no} ${status}${incentive ? ' (incentive ₹' + incentive + ')' : ''}`, 'staff_lead', l.id);
+  ok(res);
+});
+r.post('/staff-leads/:id/incentive', async (req, res) => {
+  const l = await one('SELECT * FROM staff_leads WHERE id=?', [req.params.id]);
+  if (!l) return res.status(404).json({ error: 'Not found' });
+  const st = ['Pending', 'Paid'].includes(req.body.incentive_status) ? req.body.incentive_status : 'Paid';
+  await update('staff_leads', l.id, { incentive_status: st, incentive: req.body.incentive !== undefined ? Number(req.body.incentive) : l.incentive });
+  if (st === 'Paid') await notify(l.staff_id, { title: 'Incentive paid', body: `₹${req.body.incentive !== undefined ? req.body.incentive : l.incentive} for lead ${l.lead_no}`, type: 'lead' });
+  await audit(req, `Incentive ${st} for ${l.lead_no}`, 'staff_lead', l.id);
+  ok(res);
+});
+r.post('/staff-leads/:id/convert', async (req, res) => {
+  const l = await one('SELECT * FROM staff_leads WHERE id=?', [req.params.id]);
+  if (!l) return res.status(404).json({ error: 'Not found' });
+  if (l.application_id) return res.status(400).json({ error: 'Already converted' });
+  const serviceId = req.body.service_id || l.service_id;
+  if (!serviceId) return res.status(400).json({ error: 'Choose a service for this lead first' });
+  let cu = await one("SELECT * FROM users WHERE mobile=? AND role='customer' AND deleted_at IS NULL", [l.mobile]);
+  if (!cu) {
+    const id = await insert('users', { role: 'customer', code: await nextCustomerCode(), name: l.customer_name, mobile: l.mobile });
+    await insert('user_profiles', { user_id: id, city: l.city || null });
+    cu = { id };
+  }
+  const s = await one('SELECT * FROM services WHERE id=?', [serviceId]);
+  const app_no = await nextAppNo();
+  const appId = await insert('applications', { app_no, customer_id: cu.id, service_id: s.id, form_data: { lead_no: l.lead_no, notes: l.notes || '' }, amount: l.amount, fee: s.fee, source: 'staff lead', assigned_staff_id: l.staff_id, status: 'Under Review' });
+  await insert('application_assignments', { application_id: appId, staff_id: l.staff_id, assigned_by: req.user.id });
+  await addHistory(appId, 'Request Received', { remark: `From staff lead ${l.lead_no}`, user: req.user });
+  await addHistory(appId, 'Under Review', { remark: 'Assigned to our expert', user: req.user });
+  await update('staff_leads', l.id, { application_id: appId, service_id: s.id, status: 'Converted', approved_by: l.approved_by || req.user.id, approved_at: l.approved_at || new Date() });
+  await notify(l.staff_id, { title: 'Lead converted', body: `${l.lead_no} is now application ${app_no} (assigned to you)`, type: 'lead' });
+  await audit(req, `Converted lead ${l.lead_no} → ${app_no}`, 'staff_lead', l.id);
+  ok(res, { app_no, application_id: appId });
+});
+
 // =============================================================== payments & invoices
 r.get('/payments', async (req, res) => {
   const p = [];
@@ -567,6 +642,7 @@ r.put('/settings', ADMIN, async (req, res) => {
     await q('INSERT INTO settings (skey, svalue) VALUES (?,?) ON DUPLICATE KEY UPDATE svalue=VALUES(svalue)', [k, String(v)]);
     if (k === 'session_expiry_min') setSessionMinutes(v);
   }
+  try { require('./web').clearSiteCache(); } catch (e) { /* ignore */ }
   await audit(req, `Updated settings: ${Object.keys(req.body || {}).join(', ')}`, 'settings', null);
   ok(res);
 });

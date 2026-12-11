@@ -465,3 +465,25 @@ CREATE TABLE IF NOT EXISTS staff_applications (
   notes TEXT,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS staff_leads (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  lead_no VARCHAR(20) UNIQUE,
+  staff_id INT NOT NULL,
+  customer_name VARCHAR(120) NOT NULL,
+  mobile VARCHAR(15) NOT NULL,
+  city VARCHAR(80),
+  service_id INT NULL,
+  amount DECIMAL(14,2) NULL,
+  notes TEXT,
+  status VARCHAR(20) DEFAULT 'Pending',
+  admin_remark VARCHAR(255),
+  incentive DECIMAL(12,2) DEFAULT 0,
+  incentive_status VARCHAR(20) DEFAULT 'Not set',
+  application_id INT NULL,
+  approved_by INT NULL,
+  approved_at DATETIME NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_lead_staff (staff_id)
+);

@@ -75,13 +75,13 @@
   // ------------------------------------------------------------------ menu / routing
   const MENU = [
     ['dashboard', '📊', 'Dashboard'], ['customers', '👥', 'Customers'], ['staff', '🧑‍💼', 'Staff'], ['join', '🤝', 'Join Our Staff'], ['roles', '🔐', 'Roles & Permissions'],
-    ['categories', '🗂', 'Service Categories'], ['services', '🧩', 'Services & Forms'], ['applications', '📂', 'Applications / Leads'], ['documents', '📁', 'Documents'],
+    ['categories', '🗂', 'Service Categories'], ['services', '🧩', 'Services & Forms'], ['applications', '📂', 'Applications / Leads'], ['leads', '📥', 'Staff Leads'], ['documents', '📁', 'Documents'],
     ['partners', '🤝', 'Partners'], ['lenders', '🏦', 'Lenders & DSA Codes'], ['insurance', '🛡', 'Insurance Policies'], ['filings', '🧾', 'ITR / GST Tracking'],
     ['property', '🏠', 'Property Listings'], ['appointments', '📅', 'Appointments'], ['payments', '💳', 'Payments & Invoices'], ['commission', '💰', 'Commission'],
     ['notifications', '🔔', 'Notifications'], ['reports', '📈', 'Reports & Analytics'], ['complaints', '⚠', 'Complaints'], ['content', '📝', 'App Content'],
-    ['languages', '🌐', 'Languages'], ['security', '🛡', 'Privacy & Security'], ['audit', '⏱', 'Audit Logs'], ['backup', '💾', 'Backup & Restore'],
+    ['languages', '🌐', 'Languages'], ['office', '🏢', 'Office Address'], ['security', '🛡', 'Privacy & Security'], ['audit', '⏱', 'Audit Logs'], ['backup', '💾', 'Backup & Restore'],
   ];
-  const LEAD_OK = ['dashboard', 'customers', 'join', 'applications', 'documents', 'insurance', 'filings', 'property', 'appointments', 'payments', 'complaints', 'reports'];
+  const LEAD_OK = ['dashboard', 'customers', 'join', 'leads', 'applications', 'documents', 'insurance', 'filings', 'property', 'appointments', 'payments', 'complaints', 'reports'];
   function renderMenu(cur) {
     const items = S.me.role === 'admin' ? MENU : MENU.filter((m) => LEAD_OK.includes(m[0]));
     $('#menu').innerHTML = items.map((m) => `<a data-k="${m[0]}" class="${m[0] === cur ? 'on' : ''}"><span>${m[1]}</span>${m[2]}</a>`).join('');
@@ -235,16 +235,81 @@
     {}, async (b) => { const r = await api('/admin/applications', { method: 'POST', body: b }); toast('Created ' + r.app_no); route(); });
   }
 
+  // ---------------------------------------------------------------- staff shared leads
+  V.leads = async () => {
+    const st = V.leads.st || (V.leads.st = { q: '', status: 'Pending' });
+    const d = await api(`/admin/staff-leads?q=${encodeURIComponent(st.q)}${st.status ? '&status=' + st.status : ''}${st.staff ? '&staff_id=' + st.staff : ''}`);
+    const sm = d.summary;
+    $('#pgSub').textContent = 'Leads shared by staff → approve → incentive → convert to application';
+    view.innerHTML = `<div class="kpis" style="grid-template-columns:repeat(5,1fr)">
+        <div class="kpi"><span>Pending approval</span><b style="color:var(--gold)">${sm.pending || 0}</b></div>
+        <div class="kpi"><span>Approved</span><b style="color:var(--green)">${sm.approved || 0}</b></div>
+        <div class="kpi"><span>Rejected</span><b style="color:var(--red)">${sm.rejected || 0}</b></div>
+        <div class="kpi"><span>Total incentive</span><b style="color:var(--navy)">${inr(sm.incentive_total)}</b></div>
+        <div class="kpi"><span>Incentive to pay</span><b style="color:var(--purple)">${inr(sm.incentive_due)}</b></div></div>
+      <div class="toolbar"><div class="tabs" style="margin:0">${[['Pending', 'Pending'], ['Approved', 'Approved'], ['Converted', 'Converted'], ['Rejected', 'Rejected'], ['', 'All']].map(([k, l]) => `<button data-ls="${k}" class="${st.status === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <select id="lStaff">${opts(S.lk.staff.map((x) => [x.id, x.name]), st.staff, 'All staff')}</select><input id="lq" placeholder="Lead no / customer / mobile" value="${esc(st.q)}"></div>
+      <div class="card" style="padding:0">${table([['Lead', (r) => `<b>${esc(r.lead_no)}</b><div class="small muted">${dt(r.created_at, true)}</div>`], ['Shared by', (r) => `${esc(r.staff_name)} <span class="small muted">${esc(r.staff_code)}</span>`], ['Customer', (r) => `${esc(r.customer_name)}<div class="small muted">${esc(r.mobile)} · ${esc(r.city || '')}</div>`], ['Service', (r) => esc(r.service_name || '—')], ['Amount', (r) => r.amount ? inr(r.amount) : '—'],
+        ['Status', (r) => statusBadge(r.status === 'Converted' ? 'Completed' : r.status === 'Pending' ? 'Requested' : r.status === 'Approved' ? 'Verified' : r.status).replace(/>[^<]*</, `>${esc(r.status)}<`)], ['Incentive', (r) => Number(r.incentive) ? `${inr(r.incentive)} ${statusBadge(r.incentive_status === 'Paid' ? 'Paid' : 'Pending')}` : '—'], ['Application', (r) => esc(r.app_no || '—')]], d.rows, { onRow: openLead, empty: 'No leads in this view' })}</div>`;
+    $$('[data-ls]').forEach((b) => { b.onclick = () => { st.status = b.dataset.ls; route(); }; });
+    $('#lStaff').onchange = (e) => { st.staff = e.target.value; route(); };
+    $('#lq').onkeydown = (e) => { if (e.key === 'Enter') { st.q = e.target.value; route(); } };
+  };
+  function openLead(l) {
+    modal(`${mh(`${esc(l.lead_no)} · ${esc(l.customer_name)}`, `Shared by ${esc(l.staff_name)} on ${dt(l.created_at, true)} · ${esc(l.status)}`)}
+      <div class="kv"><span>Mobile</span><b><a href="tel:${esc(l.mobile)}">${esc(l.mobile)}</a></b><span>City</span><b>${esc(l.city || '—')}</b><span>Service</span><b>${esc(l.service_name || '—')}</b><span>Amount</span><b>${l.amount ? inr(l.amount) : '—'}</b><span>Notes</span><b>${esc(l.notes || '—')}</b>${l.app_no ? `<span>Application</span><b>${esc(l.app_no)}</b>` : ''}</div>
+      <div class="card" style="margin-top:14px;background:#fafbfe"><h3>Approval &amp; incentive</h3>
+        <div class="fgrid"><div><label>Incentive for staff (₹)</label><input id="ldInc" type="number" value="${Number(l.incentive) || ''}" placeholder="e.g. 500"></div>
+        <div><label>Incentive status</label><select id="ldIst">${opts(['Pending', 'Paid'], l.incentive_status === 'Paid' ? 'Paid' : 'Pending')}</select></div>
+        <div class="full"><label>Remark (shown to staff)</label><input id="ldRem" value="${esc(l.admin_remark || '')}"></div></div>
+        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn green" id="ldApp">✓ Approve</button><button class="btn red" id="ldRej">✗ Reject</button>${['Approved', 'Converted'].includes(l.status) ? '<button class="btn" id="ldPay">💰 Save incentive status</button>' : ''}</div></div>
+      ${!l.application_id && l.status !== 'Rejected' ? `<div class="card"><h3>Convert to application</h3><div class="small muted">Creates the customer (if new) and an application assigned to ${esc(l.staff_name)}.</div><select id="ldSvc" style="margin-top:8px">${opts(S.lk.services.map((x) => [x.id, x.category + ' · ' + x.name_en]), l.service_id, 'Choose service')}</select><button class="btn navy" id="ldConv" style="margin-top:8px">Convert → application</button></div>` : ''}`);
+    const done = () => { closeModal(); route(); };
+    $('#ldApp').onclick = async () => { await api(`/admin/staff-leads/${l.id}/decision`, { method: 'POST', body: { status: 'Approved', incentive: $('#ldInc').value, incentive_status: $('#ldIst').value, admin_remark: $('#ldRem').value } }); toast('Approved — staff notified'); done(); };
+    $('#ldRej').onclick = async () => { if (!$('#ldRem').value) { $('#ldRem').focus(); return toast('Add a remark with the reason'); } await api(`/admin/staff-leads/${l.id}/decision`, { method: 'POST', body: { status: 'Rejected', admin_remark: $('#ldRem').value } }); toast('Rejected'); done(); };
+    if ($('#ldPay')) $('#ldPay').onclick = async () => { await api(`/admin/staff-leads/${l.id}/incentive`, { method: 'POST', body: { incentive: $('#ldInc').value, incentive_status: $('#ldIst').value } }); toast('Incentive updated'); done(); };
+    if ($('#ldConv')) $('#ldConv').onclick = async () => { try { const r = await api(`/admin/staff-leads/${l.id}/convert`, { method: 'POST', body: { service_id: $('#ldSvc').value } }); toast('Created ' + r.app_no); done(); } catch (e) { toast(e.message); } };
+  }
+
+  // ---------------------------------------------------------------- office address
+  V.office = async () => {
+    const s0 = await api('/admin/settings');
+    $('#pgSub').textContent = 'Shown on the website (top bar, footer, contact page) and in the app';
+    view.innerHTML = `<div class="card" style="max-width:720px"><h3>🏢 Office address &amp; contact</h3>
+      <label>Office address</label><textarea id="oA" rows="4" placeholder="Shop / building, street, area, city, district, PIN">${esc(s0.office_address && s0.office_address !== 'Office address (to add)' ? s0.office_address : '')}</textarea>
+      <label>Google Maps link (optional)</label><input id="oM" value="${esc(s0.office_map_url || '')}" placeholder="https://maps.google.com/...">
+      <label>Office timing</label><input id="oT" value="${esc(s0.office_hours || 'Mon–Sat 9:30 AM – 7 PM')}">
+      <div class="fgrid"><div><label>Phone</label><input id="oP" value="${esc(s0.phone || '')}"></div><div><label>WhatsApp (with 91)</label><input id="oW" value="${esc(s0.whatsapp || '')}"></div><div class="full"><label>Email</label><input id="oE" value="${esc(s0.email || '')}"></div></div>
+      <button class="btn gold" id="oS" style="margin-top:14px">Save</button></div>`;
+    $('#oS').onclick = async () => { await api('/admin/settings', { method: 'PUT', body: { office_address: $('#oA').value.trim() || 'Office address (to add)', office_map_url: $('#oM').value.trim(), office_hours: $('#oT').value.trim(), phone: $('#oP').value.trim(), whatsapp: $('#oW').value.trim(), email: $('#oE').value.trim() } }); toast('Saved ✓ — live on website'); };
+  };
+
   // ---------------------------------------------------------------- customers & documents
   V.customers = async (arg) => {
-    const st = V.customers.st || (V.customers.st = { q: '' });
-    const rows = await api(`/admin/customers?q=${encodeURIComponent(st.q)}${st.del ? '&deletion=1' : ''}`);
-    $('#pgSub').textContent = 'Unique Customer ID · consent records · private encrypted files';
-    const delCount = st.del ? rows.length : (await api('/admin/customers?deletion=1')).length;
-    view.innerHTML = `<div class="toolbar"><input id="cq" placeholder="Search name / mobile / ID / district" value="${esc(st.q)}"><button class="btn ${st.del ? 'navy' : ''}" id="cdel">Deletion requests (${delCount})</button></div>
-      <div class="card" style="padding:0">${table([['Customer ID', (r) => `<b>${esc(r.code)}</b>`], ['Name', 'name'], ['Mobile', 'mobile'], ['District', (r) => esc(r.district || '—')], ['Language', (r) => esc((r.language || '').toUpperCase())], ['Apps', 'apps'], ['Joined', (r) => dt(r.created_at, 'y')], ['', (r) => r.delete_requested_at ? '<span class="badge b-red">Deletion requested</span>' : '']], rows, { onRow: (r) => openCustomer(r.id) })}</div>`;
-    $('#cq').onkeydown = (e) => { if (e.key === 'Enter') { st.q = e.target.value; route(); } };
-    $('#cdel').onclick = () => { st.del = !st.del; route(); };
+    const st = V.customers.st || (V.customers.st = { q: '', mode: 'all' });
+    $('#pgSub').textContent = 'Unique Customer ID · service-wise & staff-wise lists · consent records';
+    const tabs = `<div class="tabs">${[['all', 'All customers'], ['service', 'Service-wise'], ['staff', 'Staff-wise'], ['del', 'Deletion requests']].map(([k, l]) => `<button data-cm="${k}" class="${st.mode === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    let summary = '';
+    let qs = `q=${encodeURIComponent(st.q)}`;
+    if (st.mode === 'del') qs += '&deletion=1';
+    if (st.mode === 'service') {
+      const rows = await api('/admin/customers-by-service');
+      summary = `<div class="card"><h3>Customers by service <span class="small muted">click a service to see its customers</span></h3>${table([['Service', (r) => `<b>${esc(r.service)}</b>`], ['Category', 'category'], ['Customers', 'customers'], ['Applications', 'applications']], rows, { onRow: (r) => { st.sel = r.id; st.selName = r.service; route(); }, empty: 'No applications yet' })}</div>`;
+      if (st.sel) qs += '&service_id=' + st.sel;
+    }
+    if (st.mode === 'staff') {
+      const rows = await api('/admin/customers-by-staff');
+      summary = `<div class="card"><h3>Customers by staff <span class="small muted">click a staff member to see their customers</span></h3>${table([['Staff', (r) => `<b>${esc(r.name)}</b> <span class="muted small">${esc(r.code)}</span>`], ['Department', 'department'], ['Customers', 'customers'], ['Applications', 'applications'], ['Leads shared', 'leads']], rows, { onRow: (r) => { st.selStaff = r.id; st.selStaffName = r.name; route(); } })}</div>`;
+      if (st.selStaff) qs += '&staff_id=' + st.selStaff;
+    }
+    const show = st.mode === 'all' || st.mode === 'del' || (st.mode === 'service' && st.sel) || (st.mode === 'staff' && st.selStaff);
+    const rows = show ? await api('/admin/customers?' + qs) : [];
+    const title = st.mode === 'service' && st.sel ? `Customers of: ${esc(st.selName)}` : st.mode === 'staff' && st.selStaff ? `Customers of staff: ${esc(st.selStaffName)}` : '';
+    view.innerHTML = `${tabs}${summary}${show ? `<div class="toolbar">${title ? `<b style="color:var(--navy)">${title}</b><button class="btn sm" id="cClr">✕ Clear</button>` : ''}<input id="cq" placeholder="Search name / mobile / ID / district" value="${esc(st.q)}"><span class="small muted">${rows.length} customers</span></div>
+      <div class="card" style="padding:0">${table([['Customer ID', (r) => `<b>${esc(r.code)}</b>`], ['Name', 'name'], ['Mobile', 'mobile'], ['District', (r) => esc(r.district || '—')], ['Services', (r) => `<span class="small">${esc(r.services || '—')}</span>`], ['Staff', (r) => `<span class="small">${esc(r.staff_names || '—')}</span>`], ['Apps', 'apps'], ['Joined', (r) => dt(r.created_at, 'y')], ['', (r) => r.delete_requested_at ? '<span class="badge b-red">Deletion requested</span>' : '']], rows, { onRow: (r) => openCustomer(r.id) })}</div>` : ''}`;
+    $$('[data-cm]').forEach((b) => { b.onclick = () => { st.mode = b.dataset.cm; st.sel = st.selStaff = null; route(); }; });
+    if ($('#cq')) $('#cq').onkeydown = (e) => { if (e.key === 'Enter') { st.q = e.target.value; route(); } };
+    if ($('#cClr')) $('#cClr').onclick = () => { st.sel = st.selStaff = null; route(); };
     if (arg) openCustomer(arg);
   };
   async function openCustomer(id) {
@@ -499,7 +564,7 @@
     const s = await api('/admin/settings');
     const rows = [['session_expiry_min', 'Session expiry (minutes, staff & admin)', null], ['rate_limiting', 'API rate limiting', ['ON']], ['encryption', 'Encryption in transit & at rest', ['ON']], ['contacts_access', 'No access to contacts / call logs', ['Enforced (no access)']], ['consent_version', 'Consent version', null]];
     view.innerHTML = `<div class="g2"><div class="card"><h3>Privacy &amp; security settings</h3>${rows.map(([k, l, o]) => `<div class="switch"><span>${l}</span>${o ? `<select data-k="${k}" style="width:auto">${opts(o, s[k])}</select>` : `<input data-k="${k}" value="${esc(s[k] || '')}" style="width:110px">`}</div>`).join('')}</div>
-      <div class="card"><h3>Business contact details</h3>${[['phone', 'Phone'], ['whatsapp', 'WhatsApp (with 91)'], ['email', 'Email'], ['office_address', 'Office address']].map(([k, l]) => `<label>${l}</label><input data-k="${k}" value="${esc(s[k] || '')}">`).join('')}
+      <div class="card"><h3>Office &amp; contact</h3><p class="small muted">Office address, phone, WhatsApp and email are edited in <a href="#office" style="color:var(--blue);font-weight:700">🏢 Office Address</a>.</p>
       <h3 style="margin-top:20px">My password</h3><input id="pC" type="password" placeholder="Current password"><input id="pN" type="password" placeholder="New password (min 4)" style="margin-top:8px"><button class="btn navy" id="pGo" style="margin-top:8px">Change password</button></div></div>`;
     $$('[data-k]').forEach((el) => { el.onchange = async () => { await api('/admin/settings', { method: 'PUT', body: { [el.dataset.k]: el.value } }); toast('Saved ✓'); }; });
     $('#pGo').onclick = async () => { try { await api('/admin/me/password', { method: 'POST', body: { current: $('#pC').value, next: $('#pN').value } }); toast('Password changed ✓'); $('#pC').value = $('#pN').value = ''; } catch (e) { toast(e.message); } };

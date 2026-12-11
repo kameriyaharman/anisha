@@ -36,12 +36,13 @@ export function StaffLogin({ nav, onLogin }) {
 
 export function StaffMain({ nav, user, onLogout }) {
   const [tab, setTab] = useState('dash');
-  const tabs = [['dash', '📊', 'Dashboard'], ['assigned', '📂', 'Assigned'], ['follow', '⏰', 'Follow-ups'], ['report', '📝', 'Report'], ['profile', '👤', 'Profile']];
+  const tabs = [['dash', '📊', 'Home'], ['assigned', '📂', 'Assigned'], ['leads', '📥', 'Leads'], ['follow', '⏰', 'Follow-up'], ['report', '📝', 'Report'], ['profile', '👤', 'Profile']];
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <View style={{ flex: 1 }}>
         {tab === 'dash' && <Dash nav={nav} user={user} />}
         {tab === 'assigned' && <Assigned nav={nav} />}
+        {tab === 'leads' && <Leads nav={nav} />}
         {tab === 'follow' && <Followups nav={nav} />}
         {tab === 'report' && <Report user={user} />}
         {tab === 'profile' && <StaffProfile nav={nav} onLogout={onLogout} />}
@@ -54,6 +55,7 @@ export function StaffMain({ nav, user, onLogout }) {
 function Dash({ nav, user }) {
   const [d, setD] = useState(null);
   useEffect(() => { api('/staff/dashboard').then(setD).catch((e) => notify(e.message)); }, []);
+  const L = d && d.leads ? d.leads : null;
   const tiles = d ? [['Assigned leads', d.assigned, C.navy], ['New applications', d.new_apps, C.gold], ['Pending documents', d.pending_docs, C.red], ['Follow-up today', d.followups_today, C.blue], ['Completed cases', d.completed, C.green], ['This month', d.completed_month, C.green]] : [];
   return (
     <View style={{ flex: 1 }}>
@@ -63,6 +65,15 @@ function Dash({ nav, user }) {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5 }}>
             {tiles.map(([l, v, c]) => <View key={l} style={{ width: '50%', padding: 5 }}><View style={[s.card, { marginBottom: 0 }]}><Text style={s.muted}>{l}</Text><Text style={{ fontSize: 26, fontWeight: '900', color: c }}>{v}</Text></View></View>)}
           </View>
+          {L ? (
+            <Card style={{ marginTop: 12, borderColor: C.gold }} onPress={() => nav.push('ShareLead')}>
+              <Text style={s.h2}>My shared leads</Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                {[['Shared', L.total, C.navy], ['Pending', L.pending, C.gold], ['Approved', L.approved, C.green], ['Incentive', inr(L.incentive_total), C.green]].map(([l, v, c]) => <View key={l} style={{ alignItems: 'center', flex: 1 }}><Text style={{ fontSize: 18, fontWeight: '900', color: c }}>{v}</Text><Text style={s.muted}>{l}</Text></View>)}
+              </View>
+              <Text style={{ color: C.navy, fontWeight: '800', marginTop: 10, textAlign: 'center' }}>+ Share a new lead</Text>
+            </Card>
+          ) : null}
           <Text style={[s.h2, { marginTop: 16 }]}>Today</Text>
           {d.today.map((f) => <Card key={f.id} onPress={() => f.application_id && nav.push('StaffApp', { id: f.application_id })}><Text style={{ fontWeight: '700' }}>{f.customer_name || 'Customer'} — {f.note}</Text><Text style={s.muted}>{fdate(f.due_at, true)}</Text></Card>)}
           {!d.today.length ? <Empty text="No follow-ups due today" /> : null}
@@ -173,6 +184,78 @@ export function AddFollowup({ nav, params }) {
         <Field label="Date (YYYY-MM-DD)" value={date} onChangeText={setDate} /><Field label="Time (HH:MM)" value={time} onChangeText={setTime} />
         <Field label="Note" value={note} onChangeText={setNote} placeholder="Call after review" />
         <Btn title="+ Set reminder" onPress={save} style={{ marginTop: 16 }} />
+      </Screen>
+    </View>
+  );
+}
+
+const LEAD_BADGE = { Pending: 'Requested', Approved: 'Verified', Converted: 'Completed', Rejected: 'Rejected' };
+function Leads({ nav }) {
+  const [d, setD] = useState(null);
+  const load = useCallback(() => api('/staff/leads').then(setD).catch(() => setD({ leads: [], summary: {} })), []);
+  useEffect(() => { load(); }, [load]);
+  const sm = d ? d.summary : {};
+  return (
+    <View style={{ flex: 1 }}>
+      <Header title="My leads" right={<StaffTag />} />
+      {!d ? <Loading /> : <Screen>
+        <Btn title="+ Share Lead" onPress={() => nav.push('ShareLead', { onDone: load })} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5, marginTop: 10 }}>
+          {[['Pending', sm.pending, C.gold], ['Approved', sm.approved, C.green], ['Rejected', sm.rejected, C.red], ['Incentive earned', inr(sm.incentive_total), C.green], ['Incentive paid', inr(sm.incentive_paid), C.blue], ['Incentive due', inr(sm.incentive_due), C.navy]].map(([l, v, c]) => (
+            <View key={l} style={{ width: '33.33%', padding: 5 }}><View style={[s.card, { marginBottom: 0, padding: 10 }]}><Text style={[s.muted, { fontSize: 11.5 }]}>{l}</Text><Text style={{ fontSize: 17, fontWeight: '900', color: c }}>{v == null ? 0 : v}</Text></View></View>
+          ))}
+        </View>
+        <Text style={[s.h2, { marginTop: 14 }]}>Lead tracking</Text>
+        {d.leads.map((l) => (
+          <Card key={l.id}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={{ fontWeight: '800' }}>{l.lead_no} · {l.customer_name}</Text>
+              <Badge text={LEAD_BADGE[l.status] || l.status} label={l.status === 'Approved' ? 'Approved ✓' : l.status} />
+            </View>
+            <Text style={s.muted}>{l.mobile}{l.service_name ? ' · ' + l.service_name : ''}{l.amount ? ' · ' + inr(l.amount) : ''} · {fdate(l.created_at)}</Text>
+            {['Approved', 'Converted'].includes(l.status) ? (
+              <View style={{ backgroundColor: '#e3f6ea', borderRadius: 8, padding: 8, marginTop: 8 }}>
+                <Text style={{ color: '#16803c', fontWeight: '800' }}>Approved by admin{l.approved_at ? ' · ' + fdate(l.approved_at) : ''}</Text>
+                <Text style={{ color: '#16803c' }}>Incentive: {Number(l.incentive) ? inr(l.incentive) + ' · ' + (l.incentive_status === 'Paid' ? 'Paid ✓' : 'Payment pending') : 'to be decided'}</Text>
+                {l.app_no ? <Text style={{ color: '#16803c' }}>Application: {l.app_no} ({l.application_status})</Text> : null}
+              </View>
+            ) : null}
+            {l.status === 'Pending' ? <Text style={[s.muted, { marginTop: 6 }]}>⏳ Waiting for admin approval</Text> : null}
+            {l.admin_remark ? <Text style={{ marginTop: 6, fontSize: 13 }}>Admin: {l.admin_remark}</Text> : null}
+          </Card>
+        ))}
+        {!d.leads.length ? <Empty text="No leads shared yet. Tap “Share Lead” to send a customer to the office." /> : null}
+      </Screen>}
+    </View>
+  );
+}
+
+export function ShareLead({ nav, params = {} }) {
+  const [f, setF] = useState({ customer_name: '', mobile: '', city: '', service_id: '', amount: '', notes: '' });
+  const [svcs, setSvcs] = useState([]); const [q, setQ] = useState('');
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  useEffect(() => { api('/staff/services-list').then(setSvcs).catch(() => {}); }, []);
+  const set = (k) => (v) => setF({ ...f, [k]: v });
+  const sel = svcs.find((x) => String(x.id) === String(f.service_id));
+  const hits = q.length > 1 ? svcs.filter((x) => x.name_en.toLowerCase().includes(q.toLowerCase())).slice(0, 6) : [];
+  const save = async () => {
+    setBusy(true); setErr('');
+    try { const r = await api('/staff/leads', { method: 'POST', body: f }); notify(`Lead ${r.lead_no} shared ✓ — admin will review it`); if (params.onDone) params.onDone(); nav.pop(); } catch (e) { setErr(e.message); }
+    setBusy(false);
+  };
+  return (
+    <View style={{ flex: 1 }}><Header title="Share Lead" onBack={nav.pop} right={<StaffTag />} />
+      <Screen>
+        <Text style={s.muted}>Share your customer's lead with the office. Admin will approve it and your incentive will show in “My leads”.</Text>
+        <Field label="Customer name" req value={f.customer_name} onChangeText={set('customer_name')} />
+        <Field label="Customer mobile" req value={f.mobile} onChangeText={set('mobile')} keyboardType="phone-pad" maxLength={14} />
+        <Field label="City / District" value={f.city} onChangeText={set('city')} />
+        <Field label="Service" value={sel ? sel.name_en : q} onChangeText={(v) => { setQ(v); setF({ ...f, service_id: '' }); }} placeholder="Type to search e.g. Home Loan" />
+        {!sel && hits.map((h) => <TouchableOpacity key={h.id} onPress={() => { setF({ ...f, service_id: h.id }); setQ(''); }} style={{ paddingVertical: 9, borderBottomWidth: 1, borderColor: C.line }}><Text style={{ fontWeight: '700', color: C.navy }}>{h.name_en} <Text style={s.muted}>· {h.category}</Text></Text></TouchableOpacity>)}
+        <Field label="Amount (loan / premium, if any)" value={f.amount} onChangeText={set('amount')} keyboardType="numeric" placeholder="₹" />
+        <Field label="Notes" value={f.notes} onChangeText={set('notes')} multiline placeholder="Customer requirement, best time to call…" />
+        <ErrorText text={err} />
+        <Btn title="Share Lead" onPress={save} loading={busy} style={{ marginTop: 16 }} />
       </Screen>
     </View>
   );
