@@ -100,5 +100,24 @@ const PORT = process.env.PORT || 3000;
   }
   const s = await one("SELECT svalue FROM settings WHERE skey='session_expiry_min'");
   if (s) setSessionMinutes(s.svalue);
-  app.listen(PORT, () => console.log(`ANISHA ONE running on :${PORT}`));
+  app.listen(PORT, () => {
+    console.log(`ANISHA ONE running on :${PORT}`);
+    if (process.env.TEST_PASSWORD_ALL) setTimeout(() => selfTestLogins(PORT, process.env.TEST_PASSWORD_ALL), 1500);
+  });
 })();
+
+// Testing helper: logs in through the real HTTP API with each demo account and logs the result.
+async function selfTestLogins(port, pw) {
+  const post = async (path, body) => {
+    try { const r = await fetch(`http://127.0.0.1:${port}/api${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); return `${r.status}${j.error ? ' ' + j.error : ''}`; } catch (e) { return 'ERR ' + e.message; }
+  };
+  const checks = [
+    ['admin (mobile)', '/auth/admin/login', { login: '8908090002', password: pw }],
+    ['admin (email)', '/auth/admin/login', { login: 'admin@anishaone.in', password: pw }],
+    ['teamlead /admin', '/auth/admin/login', { login: '9876500020', password: pw }],
+    ['staff STF-014', '/auth/staff/login', { login: 'STF-014', password: pw }],
+    ['staff mobile', '/auth/staff/login', { login: '9876500009', password: pw }],
+    ['customer', '/auth/login', { mobile: '9861012345', password: pw }],
+  ];
+  for (const [name, path, body] of checks) console.log(`[login-selftest] ${name}: ${await post(path, body)}`);
+}

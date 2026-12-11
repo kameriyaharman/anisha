@@ -73,6 +73,16 @@ r.post('/join', formLimiter, async (req, res) => {
   res.json({ ok: true, message: 'Thank you for your interest! Our team will review your details and contact you.' });
 });
 
+// tells the user which login screen to use when the account exists under another role
+async function roleHint(login, wantRoles) {
+  const l = String(login || '').trim();
+  const u = await one('SELECT role FROM users WHERE deleted_at IS NULL AND (mobile=? OR email=? OR code=?) LIMIT 1', [normMobile(l) || '-', l.toLowerCase(), l.toUpperCase()]);
+  if (!u || wantRoles.includes(u.role)) return null;
+  if (u.role === 'customer') return 'This number is registered as a customer. Please use Customer Login (website /login or app Login screen).';
+  if (u.role === 'staff') return 'This is a staff account. Please use Staff login in the ANISHA ONE app.';
+  return 'This is an admin account. Please login at /admin.';
+}
+
 // ---- customer: mobile + password ------------------------------------------
 function userOut(u) { return { id: u.id, code: u.code, name: u.name, mobile: u.mobile, email: u.email, language: u.language, role: u.role }; }
 function setCookie(req, res, token) { res.cookie('afs_token', token, { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: 30 * 864e5 }); }
@@ -102,6 +112,7 @@ r.post('/auth/login', loginLimiter, async (req, res) => {
   const { mobile, password } = req.body || {};
   const m = normMobile(mobile);
   const u = await one("SELECT * FROM users WHERE mobile=? AND role='customer' AND deleted_at IS NULL", [m]);
+  if (!u) { const h = await roleHint(mobile, ['customer']); if (h) return res.status(400).json({ error: h }); }
   if (u && !u.password_hash) return res.status(400).json({ error: 'Password not set for this number yet. Please call 8908090002 — our office will share your password.' });
   if (!u || !bcrypt.compareSync(String(password || ''), u.password_hash)) return res.status(401).json({ error: 'Wrong mobile number or password' });
   if (u.status !== 'active') return res.status(403).json({ error: 'Account disabled — please contact support' });
@@ -118,6 +129,7 @@ r.post('/auth/staff/login', loginLimiter, async (req, res) => {
   const { login, password } = req.body || {};
   const l = String(login || '').trim();
   const u = await one("SELECT * FROM users WHERE role IN ('staff','teamlead') AND deleted_at IS NULL AND (code=? OR mobile=? OR email=?)", [l.toUpperCase(), normMobile(l), l.toLowerCase()]);
+  if (!u) { const h = await roleHint(l, ['staff', 'teamlead']); if (h) return res.status(400).json({ error: h }); }
   if (!u || !u.password_hash || !bcrypt.compareSync(String(password || ''), u.password_hash)) {
     await insert('audit_logs', { actor: l || 'unknown', action: 'Failed staff login', ip: req.ip });
     return res.status(401).json({ error: 'Wrong Staff ID / mobile or password' });
@@ -134,6 +146,7 @@ r.post('/auth/admin/login', loginLimiter, async (req, res) => {
   const { login, email, password } = req.body || {};
   const l = String(login || email || '').trim();
   const u = await one("SELECT * FROM users WHERE role IN ('admin','teamlead') AND deleted_at IS NULL AND (mobile=? OR email=?)", [normMobile(l) || '-', l.toLowerCase()]);
+  if (!u) { const h = await roleHint(l, ['admin', 'teamlead']); if (h) return res.status(400).json({ error: h }); }
   if (!u || !bcrypt.compareSync(String(password || ''), u.password_hash || '')) {
     await insert('audit_logs', { actor: l || 'unknown', action: 'Failed admin login', ip: req.ip });
     return res.status(401).json({ error: 'Wrong mobile / email or password' });
