@@ -19,7 +19,12 @@ const upload = multer({
 });
 
 function save(buffer) {
-  const name = crypto.randomBytes(16).toString('hex') + '.bin';
+  return saveAs(crypto.randomBytes(16).toString('hex') + '.bin', buffer);
+}
+
+// Writes an encrypted file under a given name (used when moving documents between hostings).
+function saveAs(name, buffer) {
+  name = path.basename(name);
   const iv = crypto.randomBytes(12);
   const c = crypto.createCipheriv('aes-256-gcm', KEY, iv);
   const enc = Buffer.concat([c.update(buffer), c.final()]);
@@ -41,4 +46,4 @@ function remove(name) {
   try { fs.unlinkSync(path.join(DIR, path.basename(name))); } catch { /* ignore */ }
 }
 
-module.exports = { upload, save, read, remove, DIR };
+module.exports = { upload, save, saveAs, read, remove, DIR };

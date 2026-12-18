@@ -63,6 +63,10 @@ const wrap = (router) => {
   return router;
 };
 
+// one-time hosting transfer (only active while MIGRATION_TOKEN is set)
+const transfer = require('./transfer');
+if (transfer.enabled()) app.use('/_migrate', wrap(transfer.router));
+
 app.use('/api', wrap(require('./routes/public')));
 app.use('/api/me', wrap(require('./routes/customer')));
 app.use('/api/staff', wrap(require('./routes/staff')));

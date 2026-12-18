@@ -2,12 +2,13 @@
   "name": "anisha-one",
   "version": "1.0.0",
   "private": true,
-  "description": "Anisha Financial Services — website, admin CRM and API for ANISHA ONE",
+  "description": "Anisha Financial Services \u2014 website, admin CRM and API for ANISHA ONE",
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
-    "migrate": "node server/migrate.js"
+    "migrate": "node server/migrate.js",
+    "import-railway": "node server/import-from-railway.js"
   },
   "engines": {
     "node": ">=18"

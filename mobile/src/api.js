@@ -4,7 +4,7 @@ import Constants from 'expo-constants';
 
 // On the web build (served from the same server at /app) the API is same-origin.
 // On Android / iOS it talks to the live server configured in app.json → extra.apiUrl.
-const NATIVE_API = (Constants.expoConfig && Constants.expoConfig.extra && Constants.expoConfig.extra.apiUrl) || 'https://anisha-web-production.up.railway.app';
+const NATIVE_API = (Constants.expoConfig && Constants.expoConfig.extra && Constants.expoConfig.extra.apiUrl) || 'https://www.anishafinancialservices.com';
 export const BASE = Platform.OS === 'web' ? '' : NATIVE_API;
 
 let token = null;
