@@ -1,4 +1,0 @@
----
-deployment:
-  tasks:
-    - /bin/bash "$HOME/anisha/deploy/cpanel-deploy.sh"
