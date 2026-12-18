@@ -107,6 +107,19 @@ if (in_array($method, ['GET', 'HEAD'], true)) {
 try {
   load_user();
 
+  // which commit is live (read from .git, no shell needed)
+  get('/version', function () use ($ROOT) {
+    $head = @trim((string) @file_get_contents($ROOT . '/.git/HEAD'));
+    $sha = $head;
+    if (strncmp($head, 'ref: ', 5) === 0) {
+      $ref = substr($head, 5);
+      $sha = @trim((string) @file_get_contents($ROOT . '/.git/' . $ref));
+      if ($sha === '' && is_file($ROOT . '/.git/packed-refs')) {
+        foreach (file($ROOT . '/.git/packed-refs') as $line) { $parts = explode(' ', trim($line)); if (count($parts) === 2 && $parts[1] === $ref) { $sha = $parts[0]; break; } }
+      }
+    }
+    json_out(['commit' => substr($sha, 0, 7)]);
+  });
   get('/healthz', function () { try { one('SELECT 1 AS ok'); json_out(['ok' => true]); } catch (PDOException $e) { json_out(['ok' => false], 500); } });
 
   if ($isApi) {
