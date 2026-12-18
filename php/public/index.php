@@ -92,6 +92,16 @@ function redirect_raw(string $to): void { http_response_code(301); header('Locat
 
 if (in_array($method, ['GET', 'HEAD'], true)) {
   if (preg_match('#^/static/(.*)$#', $path, $m)) static_from("$ROOT/server/public", $m[1], 7 * 86400);
+  // Android APK (Apache normally serves this file directly; this is the fallback)
+  if ($path === '/downloads/anisha-one.apk' && is_file(__DIR__ . '/downloads/anisha-one.apk')) {
+    header('Content-Disposition: attachment; filename="ANISHA-ONE.apk"');
+    header('Content-Type: application/vnd.android.package-archive');
+    header('Content-Length: ' . filesize(__DIR__ . '/downloads/anisha-one.apk'));
+    header('Cache-Control: no-cache');
+    while (ob_get_level()) ob_end_clean();
+    readfile(__DIR__ . '/downloads/anisha-one.apk');
+    exit;
+  }
   if (preg_match('#^/admin(/.*)?$#i', $path, $m)) {
     if (($m[1] ?? '') === '') redirect_raw('/admin/' . (($_SERVER['QUERY_STRING'] ?? '') ? '?' . $_SERVER['QUERY_STRING'] : ''));
     static_from("$ROOT/admin", ltrim($m[1], '/'), 0, true);

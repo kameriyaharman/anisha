@@ -63,6 +63,15 @@ get('/track', fn() => render('track', ['title' => 'Track application', 'appNo' =
 get('/login', fn() => render('login', ['title' => qs('mode') === 'reg' ? 'Customer registration' : 'Customer login', 'next' => qs('next') ?: '/my-account', 'mode' => qs('mode') === 'reg' ? 'reg' : 'login']));
 get('/register', fn() => redirect('/login?mode=reg'));
 get('/join-our-staff', fn() => render('join', ['title' => 'Join Our Staff']));
+// Android app download — permanent links: /apk (file, always the latest build) and /app-download (page)
+function apk_info(): array {
+  $dir = __DIR__ . '/../public/downloads';
+  $f = "$dir/anisha-one.apk";
+  $info = is_file("$dir/apk-info.json") ? (json_decode((string) file_get_contents("$dir/apk-info.json"), true) ?: []) : [];
+  return ['exists' => is_file($f), 'size' => is_file($f) ? filesize($f) : 0, 'built' => $info['built'] ?? null, 'commit' => $info['commit'] ?? null];
+}
+get('/apk', function () { if (!apk_info()['exists']) web_not_found(); redirect('/downloads/anisha-one.apk?v=' . substr((string) (apk_info()['commit'] ?? 'x'), 0, 7)); });
+get('/app-download', fn() => render('download', ['title' => 'Download the ANISHA ONE app', 'apk' => apk_info()]));
 get('/logout', function () { clear_cookie_token(); redirect('/'); });
 get('/my-account', function () {
   $u = user();
