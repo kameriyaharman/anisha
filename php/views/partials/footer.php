@@ -10,7 +10,7 @@
     <div><h5>Contact</h5><a href="tel:<?= e($S['phone'] ?? '') ?>">📞 <?= e($S['phone'] ?? '') ?></a><a href="mailto:<?= e($S['email'] ?? '') ?>">✉ <?= e($S['email'] ?? '') ?></a><?php $mapu = preg_match('#^https?://#', $S['office_map_url'] ?? '') ? $S['office_map_url'] : ''; ?><?php if ($mapu) { ?><a href="<?= e($mapu) ?>" target="_blank" rel="noopener" style="white-space:pre-line">📍 <?= e($S['office_address'] ?? '') ?></a><?php } else { ?><a style="white-space:pre-line">📍 <?= e($S['office_address'] ?? '') ?></a><?php } ?>
       <a class="btn btn-wa btn-sm" style="display:inline-flex;margin-top:6px" href="https://wa.me/<?= e($S['whatsapp'] ?? '') ?>" target="_blank" rel="noopener">💬 WhatsApp us</a></div>
   </div>
-  <div class="bottom"><span>© <?= date('Y') ?> Anisha Financial Services</span><span class="tag">We Manage Today · You Enjoy Tomorrow</span></div>
+  <div class="bottom"><span>© <?= date('Y') ?> Anisha Financial Services</span><span class="tag">We Manage Today · You Enjoy Tomorrow</span><span>Developed by <a href="https://customesolution.com" target="_blank" rel="noopener" style="display:inline;margin:0;color:#fff;font-weight:700">CustomE Solution</a></span></div>
 </div></footer>
 <a class="wa-float" href="https://wa.me/<?= e($S['whatsapp'] ?? '') ?>" target="_blank" rel="noopener" aria-label="WhatsApp">💬</a>
 <div class="toast" id="toast"></div>
