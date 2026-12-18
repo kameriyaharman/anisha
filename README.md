@@ -4,9 +4,9 @@ One codebase for the website (anishafinancial.in), the admin CRM, the REST API a
 
 | Part | Path | Tech |
 |---|---|---|
-| Website (home, categories, service pages, apply wizard, track, customer account) | `server/views`, `server/public` | Node.js + Express + EJS |
+| Website (home, categories, service pages, apply wizard, track, customer account) | `php/views`, `server/public` | PHP (live) — `server/` is the old Node version |
 | Admin panel (CRM, 24 modules) | `admin/` → served at `/admin` | Vanilla JS SPA |
-| REST API | `server/routes` → `/api/...` | Express, MySQL (mysql2) |
+| REST API | `php/src/routes_*.php` → `/api/...` | PHP + PDO MySQL |
 | Mobile app (customer + staff) | `mobile/` | React Native (Expo SDK 58) |
 | Database | `server/schema.sql` (27 core tables + helpers) | MySQL 8 / MariaDB |
 
@@ -31,12 +31,22 @@ Tables are created and seeded automatically on first start.
 | `STAFF_DEMO_PASSWORD` | Password for the seeded demo staff logins |
 | `TEST_PASSWORD_ALL` | Testing only: sets all users' password once on start |
 
-## Moving the web part to Linux (cPanel) hosting
+## Live hosting (BigRock cPanel) — PHP version
 
-1. cPanel → **Setup Node.js App** → Node 18+, application root = this folder, startup file `server/index.js`.
-2. cPanel → **MySQL Databases** → create DB + user, then add the env vars above in the Node.js app screen.
-3. Run `npm install` from the Node.js app screen, then restart. Tables are created on first start.
-4. Point `anishafinancial.in` to the app. Admin panel is at `/admin`, app web preview at `/app`.
+The live website, admin CRM and API run on **PHP** from the `php/` folder (BigRock shared hosting has no Node.js).
+`php/` is a port of `server/` with the same database, the same API (`/api/...`) and the same pages, so the
+admin panel (`admin/`), the mobile app and `server/public` (CSS, JS, images) are used unchanged.
+
+**Make backend / page changes in `php/`** (`php/src/routes_*.php` for the API, `php/views/*.php` for pages).
+`server/*.js` and `server/views/*.ejs` are the old Node version, kept only for reference; `server/schema.sql`
+and `server/public/` are still used.
+
+- Domain document root: `~/anisha/php/public` (this repo is cloned at `~/anisha`)
+- Settings (DB, secrets, upload folder): `~/anisha-config.php` — outside the repo, never committed
+- Auto-deploy: cPanel cron runs `deploy/pull.sh` every few minutes → `git pull` of `main`; new tables in
+  `server/schema.sql` are created automatically. Log: `~/anisha-deploy.log`
+- Encrypted documents: `~/anisha-data/uploads`
+- One-time data import: `php php/cli/import.php --from=<old site URL>` (needs `MIGRATION_TOKEN`)
 
 ## Mobile app
 
