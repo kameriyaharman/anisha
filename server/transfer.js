@@ -20,7 +20,7 @@ function auth(req, res, next) {
 
 // JSON columns stay as text; binary columns travel as base64.
 const typeCast = (field, next) => {
-  if (field.type === 'JSON') return field.string();
+  if (field.type === 'JSON') { const b = field.buffer(); return b === null ? null : b.toString('utf8'); } // MySQL 8 sends JSON as binary charset
   if (['BLOB', 'TINY_BLOB', 'MEDIUM_BLOB', 'LONG_BLOB', 'VAR_STRING', 'STRING'].includes(field.type) && field.charset === 63) {
     const b = field.buffer();
     return b === null ? null : { __b64: b.toString('base64') };
