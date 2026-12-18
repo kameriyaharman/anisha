@@ -24,7 +24,7 @@ const val = (v) => {
 async function main() {
   if (!SRC || TOKEN.length < 32) throw new Error('Set SOURCE_URL and MIGRATION_TOKEN first');
   console.log('[import] preparing tables…');
-  await migrate();
+  if (require.main === module) await migrate();
 
   const { tables } = await get('/tables');
   const conn = await pool.getConnection();
@@ -61,4 +61,8 @@ async function main() {
   console.log('[import] done');
 }
 
-main().then(() => process.exit(0)).catch((e) => { console.error('[import] failed:', e.message); process.exit(1); });
+module.exports = { runImport: main };
+
+if (require.main === module) {
+  main().then(() => process.exit(0)).catch((e) => { console.error('[import] failed:', e.message); process.exit(1); });
+}

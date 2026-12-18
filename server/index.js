@@ -102,6 +102,16 @@ const PORT = process.env.PORT || 3000;
       await new Promise((r) => setTimeout(r, 3000));
     }
   }
+  // one-time copy from the old hosting: runs once when SOURCE_URL + MIGRATION_TOKEN are set
+  if (process.env.SOURCE_URL && process.env.MIGRATION_TOKEN) {
+    const marker = path.join(require('./storage').DIR, '..', '.imported');
+    if (!fs.existsSync(marker)) {
+      try {
+        await require('./import-from-railway').runImport();
+        fs.writeFileSync(marker, new Date().toISOString());
+      } catch (e) { console.error('[import] failed:', e.message); }
+    }
+  }
   const s = await one("SELECT svalue FROM settings WHERE skey='session_expiry_min'");
   if (s) setSessionMinutes(s.svalue);
   app.listen(PORT, () => {
