@@ -16,6 +16,15 @@ foreach (preg_split('/;\s*\n/', $sql) as $stmt) {
   if ($stmt !== '') db()->exec($stmt);
 }
 
+// One-time admin password reset (ADM-001 was locked out). Only the bcrypt hash is stored here.
+$done = one("SELECT svalue FROM settings WHERE skey='admin_pw_reset_1'");
+if (!$done) {
+  q("UPDATE users SET password_hash=?, status='active' WHERE role='admin' AND code='ADM-001'", ['$2y$10$/WE/bZLH.1yrV6rDWXii.OOUaYIcf5lyJk4IGrzO.OIuKffQuwbUC']);
+  q("INSERT INTO settings (skey, svalue) VALUES ('admin_pw_reset_1', ?)", [date('c')]);
+  q("INSERT INTO audit_logs (actor, action) VALUES ('System', 'Admin password reset on deploy')");
+  echo "[admin] password reset applied\n";
+}
+
 $src = rtrim($opts['from'] ?? '', '/');
 if ($src === '') { echo "done (schema only)\n"; exit(0); }
 $token = cfg('MIGRATION_TOKEN', '');
