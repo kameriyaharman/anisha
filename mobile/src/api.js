@@ -38,7 +38,9 @@ export async function upload(path, asset, fields = {}) {
     const blob = asset.file || await (await fetch(asset.uri)).blob();
     fd.append('file', blob, name);
   } else {
-    fd.append('file', { uri: asset.uri, name, type });
+    // Expo's fetch needs a real file object (expo-file-system File), not {uri, name, type}
+    const { File } = require('expo-file-system');
+    fd.append('file', new File(asset.uri));
   }
   return api(path, { method: 'POST', form: fd });
 }

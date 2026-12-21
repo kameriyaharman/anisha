@@ -110,6 +110,7 @@ export function StaffApp({ nav, params }) {
   const [a, setA] = useState(null);
   const [st, setSt] = useState(''); const [remark, setRemark] = useState(''); const [internal, setInternal] = useState(''); const [pending, setPending] = useState(''); const [notifyC, setNotifyC] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [showUp, setShowUp] = useState(false); const [upType, setUpType] = useState('Sanction letter'); const [upFinal, setUpFinal] = useState(true); const [upBusy, setUpBusy] = useState(false);
   const load = useCallback(() => api('/staff/applications/' + params.id).then((x) => { setA(x); setSt(x.status); setRemark(x.customer_remark || ''); setPending((x.pending_docs || []).join(', ')); }).catch((e) => notify(e.message)), [params.id]);
   useEffect(() => { load(); }, [load]);
   if (!a) return <View style={{ flex: 1 }}><Header title="" onBack={nav.pop} /><Loading /></View>;
@@ -121,9 +122,11 @@ export function StaffApp({ nav, params }) {
     setBusy(false);
   };
   const staffUpload = async () => {
-    const r = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*'] });
+    const r = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*'], copyToCacheDirectory: true });
     if (r.canceled) return;
-    try { await upload(`/staff/applications/${a.id}/documents`, r.assets[0], { doc_type: 'Document (staff)' }); notify('Uploaded ✓'); load(); } catch (e) { notify(e.message); }
+    setUpBusy(true);
+    try { await upload(`/staff/applications/${a.id}/documents`, r.assets[0], { doc_type: upType, ...(upFinal ? { final: '1' } : {}) }); notify('Uploaded ✓' + (upFinal ? ' — customer can see it in My Documents' : '')); setShowUp(false); load(); } catch (e) { notify(e.message); }
+    setUpBusy(false);
   };
   const docsReq = Array.from(new Set([...(a.service_documents || []), ...(a.pending_docs || [])]));
   return (
@@ -156,7 +159,17 @@ export function StaffApp({ nav, params }) {
             </View>
           </Card>
         ))}
-        <Btn title="⬆ Upload document (staff)" kind="light" onPress={staffUpload} />
+        {!showUp ? <Btn title="⬆ Upload document (staff)" kind="light" onPress={() => setShowUp(true)} /> : (
+          <Card style={{ borderColor: C.gold }}>
+            <Text style={s.h2}>Upload document</Text>
+            <Select label="Document type" value={upType} onChange={setUpType} options={['Sanction letter', 'Policy copy', 'Disbursement letter', 'Certificate', 'Acknowledgement', 'Agreement', 'Other']} />
+            <Check value={upFinal} onChange={setUpFinal} label="Final document for customer (customer can see & download it)" />
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+              <Btn title="Cancel" kind="light" style={{ flex: 1 }} onPress={() => setShowUp(false)} />
+              <Btn title="Choose file & upload" style={{ flex: 2 }} loading={upBusy} onPress={staffUpload} />
+            </View>
+          </Card>
+        )}
 
         <Card style={{ marginTop: 14 }}>
           <Text style={s.h2}>Update application</Text>

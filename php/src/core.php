@@ -326,7 +326,11 @@ function uploaded_file(): ?array {
   $f = $_FILES['file'] ?? null;
   if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) return null;
   if (in_array($f['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) || $f['size'] > 10 * 1024 * 1024) fail(400, 'File too large (max 10 MB)');
-  if (!in_array($f['type'], ALLOWED_MIME, true)) fail(400, 'Only JPG, PNG or PDF up to 10 MB');
+  // trust the file's real content first (phones sometimes send no / generic content-type)
+  $real = function_exists('finfo_open') ? (string) @finfo_file(finfo_open(FILEINFO_MIME_TYPE), $f['tmp_name']) : '';
+  if ($real === 'image/jpg') $real = 'image/jpeg';
+  if (in_array($real, ALLOWED_MIME, true)) $f['type'] = $real;
+  elseif (!in_array($f['type'], ALLOWED_MIME, true) || ($real !== '' && $real !== 'application/octet-stream')) fail(400, 'Only JPG, PNG or PDF up to 10 MB');
   if ($f['error'] !== UPLOAD_ERR_OK) fail(400, 'Something went wrong');
   return ['originalname' => $f['name'], 'mimetype' => $f['type'], 'size' => (int) $f['size'], 'buffer' => file_get_contents($f['tmp_name'])];
 }
