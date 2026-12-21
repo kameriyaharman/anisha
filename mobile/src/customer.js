@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, Image, Linking, Alert, Platform } from 'r
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
-import { api, upload, saveToken, inr, fdate, BASE } from './api';
+import { api, upload, saveToken, inr, fdate, BASE, openDocument } from './api';
 import { C, s, Btn, Field, Select, Check, Card, Header, Badge, Screen, Empty, Loading, ErrorText, Row, TabBar, Logo, Brand } from './ui';
 import { useT } from './i18n';
 
@@ -475,12 +475,12 @@ export function Track({ nav, params }) {
         {required.map((d) => {
           const u = a.documents.find((x) => x.doc_type === d);
           const locked = u && ['Verified', 'Final'].includes(u.status);
-          return locked ? <Card key={d}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ fontWeight: '700' }}>✅ {d}</Text><Badge text={u.status} /></View></Card>
+          return locked ? <Card key={d} onPress={u.has_file ? () => openDocument(u.id).catch((e) => notify(e.message)) : undefined}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ fontWeight: '700' }}>✅ {d}{u.has_file ? '  👁' : ''}</Text><Badge text={u.status} /></View></Card>
             : <DocPickRow key={d} name={d} status={u ? `${u.original_name} · ${u.status}${u.remark ? ' — ' + u.remark : ''}` : null}
               onPick={async (asset) => { try { await upload(`/me/applications/${a.id}/documents`, asset, { doc_type: d }); notify('Uploaded ✓'); load(); } catch (e) { notify(e.message); } }} />;
         })}
         {a.documents.filter((x) => !required.includes(x.doc_type)).map((u) => (
-          <Card key={u.id}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ fontWeight: '700' }}>📄 {u.doc_type}</Text><Badge text={u.status} /></View></Card>
+          <Card key={u.id} onPress={u.has_file ? () => openDocument(u.id).catch((e) => notify(e.message)) : undefined}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ fontWeight: '700' }}>📄 {u.doc_type}{u.has_file ? '  👁 View' : ''}</Text><Badge text={u.status} /></View></Card>
         ))}
         {Number(a.fee) > 0 && !paid && !bad ? <Btn title={`Pay service fee ${inr(a.fee)} + GST`} kind="navy" style={{ marginTop: 10 }} onPress={() => nav.push('Payment', { a })} /> : null}
         {paid ? <Text style={{ color: C.green, fontWeight: '800', marginTop: 10 }}>✓ Fee paid · Receipt {paid.receipt_no}</Text> : null}
@@ -619,7 +619,7 @@ export function MyDocs({ nav }) {
   useEffect(() => { api('/me/documents').then(setList).catch(() => setList([])); }, []);
   return (
     <View style={{ flex: 1 }}><Header title="My Documents" onBack={nav.pop} />
-      {!list ? <Loading /> : <Screen>{list.map((d) => <Card key={d.id}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ fontWeight: '700', flex: 1 }}>📄 {d.doc_type}</Text><Badge text={d.status} /></View><Text style={s.muted}>{d.original_name} · {d.app_no}</Text></Card>)}{!list.length ? <Empty text="No documents" /> : null}</Screen>}
+      {!list ? <Loading /> : <Screen>{list.map((d) => <Card key={d.id} onPress={d.has_file ? () => openDocument(d.id).catch((e) => notify(e.message)) : undefined}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ fontWeight: '700', flex: 1 }}>📄 {d.doc_type}</Text><Badge text={d.status} /></View><Text style={s.muted}>{d.original_name} · {d.app_no}{d.has_file ? '   👁 View' : ''}</Text></Card>)}{!list.length ? <Empty text="No documents" /> : null}</Screen>}
     </View>
   );
 }

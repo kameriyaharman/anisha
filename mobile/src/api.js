@@ -51,3 +51,12 @@ export const fdate = (d, time) => {
   const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   return `${x.getDate()} ${M[x.getMonth()]}` + (time ? `, ${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}` : ` ${x.getFullYear()}`);
 };
+
+// Opens a private document in the phone's browser / PDF viewer through a 5-minute signed link.
+export async function openDocument(id) {
+  const { Linking } = require('react-native');
+  const r = await api(`/documents/${id}/link`);
+  const url = (BASE || (typeof window !== 'undefined' ? window.location.origin : '')) + r.url;
+  if (typeof window !== 'undefined' && window.open && !BASE) { window.open(url, '_blank'); return; }
+  await Linking.openURL(url);
+}

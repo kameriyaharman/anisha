@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { View, Text, TouchableOpacity, Linking, Alert, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
-import { api, upload, saveToken, inr, fdate } from './api';
+import { api, upload, saveToken, inr, fdate, openDocument } from './api';
 import { C, s, Btn, Field, Select, Check, Card, Header, Badge, Screen, Empty, Loading, ErrorText, Row, TabBar, Logo, Brand } from './ui';
 
 const STATUSES = ['Request Received', 'Under Review', 'Documents Required', 'Partner Assigned', 'Processing', 'Completed', 'Rejected', 'Cancelled'];
@@ -149,7 +149,11 @@ export function StaffApp({ nav, params }) {
           <Card key={d.id}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ fontWeight: '700', flex: 1 }}>📄 {d.doc_type}</Text><Badge text={d.status} /></View>
             <Text style={s.muted}>{d.original_name}{d.remark ? ' · ' + d.remark : ''}</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn title="✓ Verify" kind="green" small style={{ flex: 1 }} onPress={() => verify(d.id, 'Verified')} /><Btn title="✗ Reject" kind="red" small style={{ flex: 1 }} onPress={() => verify(d.id, 'Rejected')} /></View>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+              <Btn title="👁 View" kind="navy" small style={{ flex: 1 }} disabled={!d.has_file} onPress={() => openDocument(d.id).catch((e) => notify(e.message))} />
+              <Btn title="✓ Verify" kind="green" small style={{ flex: 1 }} onPress={() => verify(d.id, 'Verified')} />
+              <Btn title="✗ Reject" kind="red" small style={{ flex: 1 }} onPress={() => verify(d.id, 'Rejected')} />
+            </View>
           </Card>
         ))}
         <Btn title="⬆ Upload document (staff)" kind="light" onPress={staffUpload} />
