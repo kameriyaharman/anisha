@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { View, Text, TouchableOpacity, Linking, Alert, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
-import { api, upload, saveToken, inr, fdate, openDocument } from './api';
+import { api, upload, saveToken, inr, fdate, openDocument, openLeadDocument } from './api';
 import { C, s, Btn, Field, Select, Check, Card, Header, Badge, Screen, Empty, Loading, ErrorText, Row, TabBar, Logo, Brand } from './ui';
 
 const STATUSES = ['Request Received', 'Under Review', 'Documents Required', 'Partner Assigned', 'Processing', 'Completed', 'Rejected', 'Cancelled'];
@@ -238,6 +238,10 @@ function Leads({ nav }) {
               </View>
             ) : null}
             {l.status === 'Pending' ? <Text style={[s.muted, { marginTop: 6 }]}>⏳ Waiting for admin approval</Text> : null}
+            <TouchableOpacity onPress={() => nav.push('LeadDocs', { lead: l, onDone: load })} style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}>
+              <Text style={{ color: C.navy, fontWeight: '700' }}>📎 Documents ({Number(l.doc_count) || 0})</Text>
+              <Text style={{ color: C.gold, fontWeight: '800' }}>View / Upload ›</Text>
+            </TouchableOpacity>
             {l.admin_remark ? <Text style={{ marginTop: 6, fontSize: 13 }}>Admin: {l.admin_remark}</Text> : null}
           </Card>
         ))}
@@ -247,17 +251,95 @@ function Leads({ nav }) {
   );
 }
 
+const LEAD_DOC_TYPES = ['Aadhaar card', 'PAN card', 'Photo', 'Bank statement', 'Salary slip', 'ITR', 'Address proof', 'Property papers', 'Old policy', 'Other'];
+const parseList = (v) => { if (Array.isArray(v)) return v; try { const x = JSON.parse(v || '[]'); return Array.isArray(x) ? x : []; } catch (e) { return []; } };
+async function pickLeadFile(source) {
+  if (source === 'camera') {
+    const p = await ImagePicker.requestCameraPermissionsAsync();
+    if (!p.granted && Platform.OS !== 'web') { notify('Camera permission is needed to take a photo'); return null; }
+    const r = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.6 });
+    return r.canceled ? null : r.assets[0];
+  }
+  if (source === 'gallery') {
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.6 });
+    return r.canceled ? null : r.assets[0];
+  }
+  const r = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*'], copyToCacheDirectory: true });
+  return r.canceled ? null : r.assets[0];
+}
+// choose a document type, then camera / gallery / PDF
+function AddLeadDoc({ types, onPicked, busy }) {
+  const [type, setType] = useState(types[0]); const [other, setOther] = useState('');
+  const go = async (src) => {
+    const a = await pickLeadFile(src);
+    if (!a) return;
+    if (a.fileSize && a.fileSize > 10 * 1024 * 1024) return notify('File too large (max 10 MB)');
+    onPicked(type === 'Other' ? (other.trim() || 'Other document') : type, a);
+  };
+  return (
+    <Card style={{ borderColor: C.gold }}>
+      <Select label="Document type" value={type} onChange={setType} options={types} />
+      {type === 'Other' ? <Field label="Document name" value={other} onChangeText={setOther} placeholder="e.g. Rent agreement" /> : null}
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+        {[['camera', '📷 Camera'], ['gallery', '🖼 Gallery'], ['pdf', '📄 PDF']].map(([k, l]) => <Btn key={k} title={l} kind="ghost" small style={{ flex: 1 }} loading={busy && k === 'pdf'} onPress={() => go(k)} />)}
+      </View>
+    </Card>
+  );
+}
+
+export function LeadDocs({ nav, params }) {
+  const { lead } = params;
+  const [docs, setDocs] = useState(null); const [busy, setBusy] = useState(false);
+  const load = useCallback(() => api(`/staff/leads/${lead.id}/documents`).then(setDocs).catch((e) => { setDocs([]); notify(e.message); }), [lead.id]);
+  useEffect(() => { load(); }, [load]);
+  const add = async (type, asset) => {
+    setBusy(true);
+    try { await upload(`/staff/leads/${lead.id}/documents`, asset, { doc_type: type }); notify('Uploaded ✓'); load(); if (params.onDone) params.onDone(); } catch (e) { notify(e.message); }
+    setBusy(false);
+  };
+  const del = async (d) => {
+    const go = async () => { try { await api(`/staff/lead-documents/${d.id}/delete`, { method: 'POST' }); load(); if (params.onDone) params.onDone(); } catch (e) { notify(e.message); } };
+    if (Platform.OS === 'web') { if (window.confirm('Remove this document?')) go(); } else Alert.alert('Remove document?', d.doc_type, [{ text: 'Cancel' }, { text: 'Remove', style: 'destructive', onPress: go }]);
+  };
+  return (
+    <View style={{ flex: 1 }}><Header title={`${lead.lead_no} · Documents`} onBack={nav.pop} right={<StaffTag />} />
+      {!docs ? <Loading /> : <Screen>
+        <Text style={s.muted}>{lead.customer_name} · {lead.mobile}{lead.service_name ? ' · ' + lead.service_name : ''}</Text>
+        {docs.map((d) => (
+          <Card key={d.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Text style={{ fontSize: 20 }}>📄</Text>
+            <View style={{ flex: 1 }}><Text style={{ fontWeight: '800' }}>{d.doc_type}</Text><Text style={s.muted} numberOfLines={1}>{d.original_name} · {fdate(d.created_at)}</Text></View>
+            <Btn title="👁 View" small kind="light" onPress={() => openLeadDocument(d.id).catch((e) => notify(e.message))} />
+            {lead.status === 'Pending' ? <TouchableOpacity onPress={() => del(d)}><Text style={{ color: C.red, fontWeight: '700' }}>✕</Text></TouchableOpacity> : null}
+          </Card>
+        ))}
+        {!docs.length ? <Empty text="No documents yet. Add the customer's documents below." /> : null}
+        <Text style={[s.h2, { marginTop: 14 }]}>Add document</Text>
+        <AddLeadDoc types={LEAD_DOC_TYPES} busy={busy} onPicked={add} />
+        {busy ? <Text style={[s.muted, { textAlign: 'center' }]}>Uploading…</Text> : null}
+      </Screen>}
+    </View>
+  );
+}
+
 export function ShareLead({ nav, params = {} }) {
   const [f, setF] = useState({ customer_name: '', mobile: '', city: '', service_id: '', amount: '', notes: '' });
   const [svcs, setSvcs] = useState([]); const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const [docs, setDocs] = useState([]); const [adding, setAdding] = useState(false);
   useEffect(() => { api('/staff/services-list').then(setSvcs).catch(() => {}); }, []);
   const set = (k) => (v) => setF({ ...f, [k]: v });
   const sel = svcs.find((x) => String(x.id) === String(f.service_id));
   const hits = q.length > 1 ? svcs.filter((x) => x.name_en.toLowerCase().includes(q.toLowerCase())).slice(0, 6) : [];
   const save = async () => {
     setBusy(true); setErr('');
-    try { const r = await api('/staff/leads', { method: 'POST', body: f }); notify(`Lead ${r.lead_no} shared ✓ — admin will review it`); if (params.onDone) params.onDone(); nav.pop(); } catch (e) { setErr(e.message); }
+    try {
+      const r = await api('/staff/leads', { method: 'POST', body: f });
+      let failed = 0;
+      for (const d of docs) { try { await upload(`/staff/leads/${r.id}/documents`, d.asset, { doc_type: d.doc_type }); } catch (e) { failed += 1; } }
+      notify(`Lead ${r.lead_no} shared ✓${docs.length ? ` with ${docs.length - failed} document(s)` : ''} — admin will review it${failed ? `\n${failed} document(s) failed — open the lead in “My leads” to upload again.` : ''}`);
+      if (params.onDone) params.onDone(); nav.pop();
+    } catch (e) { setErr(e.message); }
     setBusy(false);
   };
   return (
@@ -271,8 +353,19 @@ export function ShareLead({ nav, params = {} }) {
         {!sel && hits.map((h) => <TouchableOpacity key={h.id} onPress={() => { setF({ ...f, service_id: h.id }); setQ(''); }} style={{ paddingVertical: 9, borderBottomWidth: 1, borderColor: C.line }}><Text style={{ fontWeight: '700', color: C.navy }}>{h.name_en} <Text style={s.muted}>· {h.category}</Text></Text></TouchableOpacity>)}
         <Field label="Amount (loan / premium, if any)" value={f.amount} onChangeText={set('amount')} keyboardType="numeric" placeholder="₹" />
         <Field label="Notes" value={f.notes} onChangeText={set('notes')} multiline placeholder="Customer requirement, best time to call…" />
+        <Text style={[s.h2, { marginTop: 18 }]}>Documents (optional)</Text>
+        {sel && parseList(sel.documents).length ? <Text style={s.muted}>Needed for {sel.name_en}: {parseList(sel.documents).join(', ')}</Text> : <Text style={s.muted}>Add customer's Aadhaar, PAN, bank statement etc. You can also add them later from “My leads”.</Text>}
+        {docs.map((d, i) => (
+          <Card key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 }}>
+            <Text style={{ fontSize: 20 }}>✅</Text>
+            <View style={{ flex: 1 }}><Text style={{ fontWeight: '800' }}>{d.doc_type}</Text><Text style={s.muted} numberOfLines={1}>{d.asset.fileName || d.asset.name || 'photo'}</Text></View>
+            <TouchableOpacity onPress={() => setDocs(docs.filter((_, j) => j !== i))}><Text style={{ color: C.red, fontWeight: '700' }}>Remove</Text></TouchableOpacity>
+          </Card>
+        ))}
+        {adding ? <AddLeadDoc types={[...new Set([...(sel ? parseList(sel.documents) : []), ...LEAD_DOC_TYPES])]} onPicked={(t, a) => { setDocs([...docs, { doc_type: t, asset: a }]); setAdding(false); }} />
+          : <Btn title="📎 Add document" kind="light" onPress={() => setAdding(true)} style={{ marginTop: 8 }} />}
         <ErrorText text={err} />
-        <Btn title="Share Lead" onPress={save} loading={busy} style={{ marginTop: 16 }} />
+        <Btn title={docs.length ? `Share Lead with ${docs.length} document(s)` : 'Share Lead'} onPress={save} loading={busy} style={{ marginTop: 16 }} />
       </Screen>
     </View>
   );

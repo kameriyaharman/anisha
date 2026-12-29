@@ -249,7 +249,7 @@
         <div class="kpi"><span>Incentive to pay</span><b style="color:var(--purple)">${inr(sm.incentive_due)}</b></div></div>
       <div class="toolbar"><div class="tabs" style="margin:0">${[['Pending', 'Pending'], ['Approved', 'Approved'], ['Converted', 'Converted'], ['Rejected', 'Rejected'], ['', 'All']].map(([k, l]) => `<button data-ls="${k}" class="${st.status === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         <select id="lStaff">${opts(S.lk.staff.map((x) => [x.id, x.name]), st.staff, 'All staff')}</select><input id="lq" placeholder="Lead no / customer / mobile" value="${esc(st.q)}"></div>
-      <div class="card" style="padding:0">${table([['Lead', (r) => `<b>${esc(r.lead_no)}</b><div class="small muted">${dt(r.created_at, true)}</div>`], ['Shared by', (r) => `${esc(r.staff_name)} <span class="small muted">${esc(r.staff_code)}</span>`], ['Customer', (r) => `${esc(r.customer_name)}<div class="small muted">${esc(r.mobile)} · ${esc(r.city || '')}</div>`], ['Service', (r) => esc(r.service_name || '—')], ['Amount', (r) => r.amount ? inr(r.amount) : '—'],
+      <div class="card" style="padding:0">${table([['Lead', (r) => `<b>${esc(r.lead_no)}</b><div class="small muted">${dt(r.created_at, true)}</div>`], ['Shared by', (r) => `${esc(r.staff_name)} <span class="small muted">${esc(r.staff_code)}</span>`], ['Customer', (r) => `${esc(r.customer_name)}<div class="small muted">${esc(r.mobile)} · ${esc(r.city || '')}</div>`], ['Service', (r) => esc(r.service_name || '—')], ['Amount', (r) => r.amount ? inr(r.amount) : '—'], ['Docs', (r) => Number(r.doc_count) ? `📎 ${r.doc_count}` : '—'],
         ['Status', (r) => statusBadge(r.status === 'Converted' ? 'Completed' : r.status === 'Pending' ? 'Requested' : r.status === 'Approved' ? 'Verified' : r.status).replace(/>[^<]*</, `>${esc(r.status)}<`)], ['Incentive', (r) => Number(r.incentive) ? `${inr(r.incentive)} ${statusBadge(r.incentive_status === 'Paid' ? 'Paid' : 'Pending')}` : '—'], ['Application', (r) => esc(r.app_no || '—')]], d.rows, { onRow: openLead, empty: 'No leads in this view' })}</div>`;
     $$('[data-ls]').forEach((b) => { b.onclick = () => { st.status = b.dataset.ls; route(); }; });
     $('#lStaff').onchange = (e) => { st.staff = e.target.value; route(); };
@@ -258,6 +258,8 @@
   function openLead(l) {
     modal(`${mh(`${esc(l.lead_no)} · ${esc(l.customer_name)}`, `Shared by ${esc(l.staff_name)} on ${dt(l.created_at, true)} · ${esc(l.status)}`)}
       <div class="kv"><span>Mobile</span><b><a href="tel:${esc(l.mobile)}">${esc(l.mobile)}</a></b><span>City</span><b>${esc(l.city || '—')}</b><span>Service</span><b>${esc(l.service_name || '—')}</b><span>Amount</span><b>${l.amount ? inr(l.amount) : '—'}</b><span>Notes</span><b>${esc(l.notes || '—')}</b>${l.app_no ? `<span>Application</span><b>${esc(l.app_no)}</b>` : ''}</div>
+      <div class="card" style="margin-top:14px"><h3>Documents from staff</h3><div id="ldDocs" class="small muted">Loading…</div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center"><input id="ldDt" placeholder="Document type e.g. Aadhaar" style="max-width:220px"><input type="file" id="ldF" accept="application/pdf,image/*"><button class="btn sm" id="ldUp">⬆ Upload</button></div></div>
       <div class="card" style="margin-top:14px;background:#fafbfe"><h3>Approval &amp; incentive</h3>
         <div class="fgrid"><div><label>Incentive for staff (₹)</label><input id="ldInc" type="number" value="${Number(l.incentive) || ''}" placeholder="e.g. 500"></div>
         <div><label>Incentive status</label><select id="ldIst">${opts(['Pending', 'Paid'], l.incentive_status === 'Paid' ? 'Paid' : 'Pending')}</select></div>
@@ -265,6 +267,19 @@
         <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn green" id="ldApp">✓ Approve</button><button class="btn red" id="ldRej">✗ Reject</button>${['Approved', 'Converted'].includes(l.status) ? '<button class="btn" id="ldPay">💰 Save incentive status</button>' : ''}</div></div>
       ${!l.application_id && l.status !== 'Rejected' ? `<div class="card"><h3>Convert to application</h3><div class="small muted">Creates the customer (if new) and an application assigned to ${esc(l.staff_name)}.</div><select id="ldSvc" style="margin-top:8px">${opts(S.lk.services.map((x) => [x.id, x.category + ' · ' + x.name_en]), l.service_id, 'Choose service')}</select><button class="btn navy" id="ldConv" style="margin-top:8px">Convert → application</button></div>` : ''}`);
     const done = () => { closeModal(); route(); };
+    const loadDocs = async () => {
+      try {
+        const docs = await api(`/staff/leads/${l.id}/documents`);
+        $('#ldDocs').innerHTML = docs.length ? docs.map((d) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)"><span><b>${esc(d.doc_type)}</b> <span class="muted">${esc(d.original_name || '')} · ${dt(d.created_at, true)}</span></span><button class="btn sm" data-ldv="${d.id}">👁 View</button></div>`).join('') : 'No documents uploaded with this lead.';
+        $$('[data-ldv]').forEach((b) => { b.onclick = async () => { try { const blob = await api(`/documents/lead/${b.dataset.ldv}/file`); window.open(URL.createObjectURL(blob), '_blank'); } catch (e) { toast(e.message); } }; });
+      } catch (e) { $('#ldDocs').textContent = e.message; }
+    };
+    loadDocs();
+    $('#ldUp').onclick = async () => {
+      const f = $('#ldF').files[0]; if (!f) return toast('Choose a file');
+      const fd = new FormData(); fd.append('doc_type', $('#ldDt').value || 'Document'); fd.append('file', f);
+      try { await api(`/staff/leads/${l.id}/documents`, { method: 'POST', body: fd }); toast('Uploaded'); $('#ldF').value = ''; $('#ldDt').value = ''; loadDocs(); } catch (e) { toast(e.message); }
+    };
     $('#ldApp').onclick = async () => { await api(`/admin/staff-leads/${l.id}/decision`, { method: 'POST', body: { status: 'Approved', incentive: $('#ldInc').value, incentive_status: $('#ldIst').value, admin_remark: $('#ldRem').value } }); toast('Approved — staff notified'); done(); };
     $('#ldRej').onclick = async () => { if (!$('#ldRem').value) { $('#ldRem').focus(); return toast('Add a remark with the reason'); } await api(`/admin/staff-leads/${l.id}/decision`, { method: 'POST', body: { status: 'Rejected', admin_remark: $('#ldRem').value } }); toast('Rejected'); done(); };
     if ($('#ldPay')) $('#ldPay').onclick = async () => { await api(`/admin/staff-leads/${l.id}/incentive`, { method: 'POST', body: { incentive: $('#ldInc').value, incentive_status: $('#ldIst').value } }); toast('Incentive updated'); done(); };

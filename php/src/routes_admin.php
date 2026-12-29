@@ -467,7 +467,8 @@ crud('translations', 'translations', ['tkey', 'en', 'hi', 'od'], ['list' => 'SEL
 
 // =============================================================== staff shared leads
 get('/api/admin/staff-leads', function () {
-  $sql = 'SELECT l.*, u.name AS staff_name, u.code AS staff_code, s.name_en AS service_name, a.app_no FROM staff_leads l JOIN users u ON u.id=l.staff_id
+  $sql = 'SELECT l.*, u.name AS staff_name, u.code AS staff_code, s.name_en AS service_name, a.app_no,
+    (SELECT COUNT(*) FROM staff_lead_documents d WHERE d.lead_id=l.id AND d.deleted_at IS NULL) AS doc_count FROM staff_leads l JOIN users u ON u.id=l.staff_id
     LEFT JOIN services s ON s.id=l.service_id LEFT JOIN applications a ON a.id=l.application_id WHERE 1=1';
   $p = [];
   if (truthy(qs('status'))) { $sql .= ' AND l.status=?'; $p[] = qs('status'); }
@@ -518,6 +519,12 @@ post('/api/admin/staff-leads/:id/convert', function () {
   insert('application_assignments', ['application_id' => $appId, 'staff_id' => $l['staff_id'], 'assigned_by' => user()['id']]);
   add_history($appId, 'Request Received', ['remark' => "From staff lead {$l['lead_no']}", 'user' => user()]);
   add_history($appId, 'Under Review', ['remark' => 'Assigned to our expert', 'user' => user()]);
+  // documents the staff uploaded with the lead go onto the new application
+  foreach (q('SELECT * FROM staff_lead_documents WHERE lead_id=? AND deleted_at IS NULL AND stored_name IS NOT NULL', [$l['id']]) as $ld) {
+    $buf = storage_read($ld['stored_name']);
+    if ($buf === null) continue;
+    insert('documents', ['application_id' => $appId, 'customer_id' => $cu['id'], 'doc_type' => $ld['doc_type'], 'original_name' => $ld['original_name'], 'stored_name' => storage_save($buf), 'mime' => $ld['mime'], 'size' => $ld['size'], 'uploaded_by' => $ld['uploaded_by']]);
+  }
   update('staff_leads', $l['id'], ['application_id' => $appId, 'service_id' => $s['id'], 'status' => 'Converted', 'approved_by' => or_($l['approved_by'], user()['id']), 'approved_at' => or_($l['approved_at'], now_sql())]);
   notify($l['staff_id'], ['title' => 'Lead converted', 'body' => "{$l['lead_no']} is now application $app_no (assigned to you)", 'type' => 'lead']);
   audit("Converted lead {$l['lead_no']} → $app_no", 'staff_lead', $l['id']);

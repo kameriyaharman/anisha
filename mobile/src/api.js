@@ -62,3 +62,11 @@ export async function openDocument(id) {
   if (typeof window !== 'undefined' && window.open && !BASE) { window.open(url, '_blank'); return; }
   await Linking.openURL(url);
 }
+
+export async function openLeadDocument(id) {
+  const { Linking } = require('react-native');
+  const r = await api(`/documents/lead/${id}/link`);
+  const url = (BASE || (typeof window !== 'undefined' ? window.location.origin : '')) + r.url;
+  if (typeof window !== 'undefined' && window.open && !BASE) { window.open(url, '_blank'); return; }
+  await Linking.openURL(url);
+}

@@ -487,3 +487,17 @@ CREATE TABLE IF NOT EXISTS staff_leads (
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   KEY idx_lead_staff (staff_id)
 );
+
+CREATE TABLE IF NOT EXISTS staff_lead_documents (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  lead_id INT NOT NULL,
+  doc_type VARCHAR(80),
+  original_name VARCHAR(255),
+  stored_name VARCHAR(255),
+  mime VARCHAR(100),
+  size INT,
+  uploaded_by INT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  deleted_at DATETIME NULL,
+  KEY idx_ldoc_lead (lead_id)
+);

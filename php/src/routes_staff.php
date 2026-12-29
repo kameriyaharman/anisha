@@ -109,7 +109,8 @@ post('/api/staff/applications/:id/documents', function () {
 });
 
 // ---- shared leads (staff → admin approval → incentive)
-const LEAD_SELECT = 'SELECT l.*, s.name_en AS service_name, a.app_no, a.status AS application_status FROM staff_leads l
+const LEAD_SELECT = 'SELECT l.*, s.name_en AS service_name, a.app_no, a.status AS application_status,
+  (SELECT COUNT(*) FROM staff_lead_documents d WHERE d.lead_id=l.id AND d.deleted_at IS NULL) AS doc_count FROM staff_leads l
   LEFT JOIN services s ON s.id=l.service_id LEFT JOIN applications a ON a.id=l.application_id';
 
 get('/api/staff/leads', function () {
@@ -131,8 +132,45 @@ post('/api/staff/leads', function () {
   ok(['id' => $id, 'lead_no' => $lead_no]);
 });
 
+// lead documents: the staff member who shared the lead, team lead and admin
+function lead_for_user($id): array {
+  $l = one('SELECT * FROM staff_leads WHERE id=?', [$id]);
+  if (!$l) fail(404, 'Not found');
+  $u = user();
+  if ($u['role'] === 'staff' && !same($l['staff_id'], $u['id'])) fail(403, 'You can only see your own leads');
+  return $l;
+}
+function lead_docs($leadId): array {
+  return q('SELECT id, lead_id, doc_type, original_name, mime, size, created_at, (stored_name IS NOT NULL) AS has_file FROM staff_lead_documents WHERE lead_id=? AND deleted_at IS NULL ORDER BY id', [$leadId]);
+}
+get('/api/staff/leads/:id/documents', function () {
+  $l = lead_for_user(param('id'));
+  json_out(lead_docs($l['id']));
+});
+post('/api/staff/leads/:id/documents', function () {
+  $l = lead_for_user(param('id'));
+  $file = uploaded_file();
+  if (!$file) fail(400, 'Choose a file to upload');
+  $id = insert('staff_lead_documents', ['lead_id' => $l['id'], 'doc_type' => cut(or_(b('doc_type'), 'Document'), 80), 'original_name' => $file['originalname'], 'stored_name' => storage_save($file['buffer']), 'mime' => $file['mimetype'], 'size' => $file['size'], 'uploaded_by' => user()['id']]);
+  // already converted → the application gets the document too
+  if ($l['application_id']) {
+    $a = one('SELECT id, customer_id FROM applications WHERE id=?', [$l['application_id']]);
+    if ($a) insert('documents', ['application_id' => $a['id'], 'customer_id' => $a['customer_id'], 'doc_type' => cut(or_(b('doc_type'), 'Document'), 80), 'original_name' => $file['originalname'], 'stored_name' => storage_save($file['buffer']), 'mime' => $file['mimetype'], 'size' => $file['size'], 'uploaded_by' => user()['id']]);
+  }
+  audit("Uploaded document for lead {$l['lead_no']}", 'staff_lead', $l['id']);
+  ok(['id' => $id]);
+});
+post('/api/staff/lead-documents/:id/delete', function () {
+  $d = one('SELECT * FROM staff_lead_documents WHERE id=? AND deleted_at IS NULL', [param('id')]);
+  if (!$d) fail(404, 'Not found');
+  $l = lead_for_user($d['lead_id']);
+  if (user()['role'] === 'staff' && $l['status'] !== 'Pending') fail(400, 'Documents can be removed only while the lead is pending');
+  update('staff_lead_documents', $d['id'], ['deleted_at' => now_sql()]);
+  ok();
+});
+
 get('/api/staff/services-list', function () {
-  json_out(q('SELECT s.id, s.name_en, c.name_en AS category FROM services s JOIN service_categories c ON c.id=s.category_id WHERE s.active=1 ORDER BY c.sort, s.sort'));
+  json_out(q('SELECT s.id, s.name_en, s.documents, c.name_en AS category FROM services s JOIN service_categories c ON c.id=s.category_id WHERE s.active=1 ORDER BY c.sort, s.sort'));
 });
 
 // ---- follow-ups
