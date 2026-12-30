@@ -71,6 +71,18 @@ function apk_info(): array {
   return ['exists' => is_file($f), 'size' => is_file($f) ? filesize($f) : 0, 'built' => $info['built'] ?? null, 'commit' => $info['commit'] ?? null];
 }
 get('/apk', function () { if (!apk_info()['exists']) web_not_found(); redirect('/downloads/anisha-one.apk?v=' . substr((string) (apk_info()['commit'] ?? 'x'), 0, 7)); });
+get('/payment-qr', function () {
+  $q = one("SELECT svalue FROM settings WHERE skey='upi_qr'");
+  $m = one("SELECT svalue FROM settings WHERE skey='upi_qr_mime'");
+  $buf = $q && $q['svalue'] ? storage_read($q['svalue']) : null;
+  if ($buf === null) { http_response_code(404); echo 'QR not set'; throw new Halt(); }
+  header('Content-Type: ' . ($m['svalue'] ?? 'image/png'));
+  header('Cache-Control: public, max-age=86400');
+  header('Content-Length: ' . strlen($buf));
+  echo $buf;
+  throw new Halt();
+});
+get('/pay', fn() => render('pay', ['title' => 'Pay online — UPI', 'pay' => payment_info()]));
 get('/app-download', fn() => render('download', ['title' => 'Download the ANISHA ONE app', 'apk' => apk_info()]));
 get('/logout', function () { clear_cookie_token(); redirect('/'); });
 get('/my-account', function () {

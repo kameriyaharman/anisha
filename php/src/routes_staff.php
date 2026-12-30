@@ -132,6 +132,10 @@ post('/api/staff/leads', function () {
   ok(['id' => $id, 'lead_no' => $lead_no]);
 });
 
+get('/api/staff/leads/monthly', function () {
+  json_out(month_rows(q("SELECT DATE_FORMAT(created_at,'%Y-%m') AS month, " . LEAD_MONTH_COLS . " FROM staff_leads WHERE staff_id=? GROUP BY month ORDER BY month DESC LIMIT 24", [user()['id']])));
+});
+
 // lead documents: the staff member who shared the lead, team lead and admin
 function lead_for_user($id): array {
   $l = one('SELECT * FROM staff_leads WHERE id=?', [$id]);

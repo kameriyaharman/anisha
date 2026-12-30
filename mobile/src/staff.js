@@ -4,6 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { api, upload, saveToken, inr, fdate, openDocument, openLeadDocument } from './api';
 import { C, s, Btn, Field, Select, Check, Card, Header, Badge, Screen, Empty, Loading, ErrorText, Row, TabBar, Logo, Brand } from './ui';
+import { openWebsite } from './pay';
 
 const STATUSES = ['Request Received', 'Under Review', 'Documents Required', 'Partner Assigned', 'Processing', 'Completed', 'Rejected', 'Cancelled'];
 const notify = (m) => (Platform.OS === 'web' ? window.alert(m) : Alert.alert('ANISHA ONE', m));
@@ -64,6 +65,10 @@ function Dash({ nav, user }) {
         <Screen>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5 }}>
             {tiles.map(([l, v, c]) => <View key={l} style={{ width: '50%', padding: 5 }}><View style={[s.card, { marginBottom: 0 }]}><Text style={s.muted}>{l}</Text><Text style={{ fontSize: 26, fontWeight: '900', color: c }}>{v}</Text></View></View>)}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+            <TouchableOpacity onPress={() => openWebsite()} style={[s.card, { flex: 1, alignItems: 'center', marginBottom: 0 }]}><Text style={{ fontSize: 24 }}>🌐</Text><Text style={{ fontWeight: '800', color: C.navy, marginTop: 4 }}>Visit our website</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => nav.push('PayInfo', { notify })} style={[s.card, { flex: 1, alignItems: 'center', marginBottom: 0 }]}><Text style={{ fontSize: 24 }}>💳</Text><Text style={{ fontWeight: '800', color: C.navy, marginTop: 4 }}>Payment QR / UPI</Text></TouchableOpacity>
           </View>
           {L ? (
             <Card style={{ marginTop: 12, borderColor: C.gold }} onPress={() => nav.push('ShareLead')}>
@@ -209,9 +214,11 @@ export function AddFollowup({ nav, params }) {
 const LEAD_BADGE = { Pending: 'Requested', Approved: 'Verified', Converted: 'Completed', Rejected: 'Rejected' };
 function Leads({ nav }) {
   const [d, setD] = useState(null);
-  const load = useCallback(() => api('/staff/leads').then(setD).catch(() => setD({ leads: [], summary: {} })), []);
+  const [months, setMonths] = useState([]); const [showAll, setShowAll] = useState(false);
+  const load = useCallback(() => { api('/staff/leads').then(setD).catch(() => setD({ leads: [], summary: {} })); api('/staff/leads/monthly').then(setMonths).catch(() => {}); }, []);
   useEffect(() => { load(); }, [load]);
   const sm = d ? d.summary : {};
+  const mname = (x) => { const [y, mo] = x.split('-'); return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+mo - 1] + ' ' + y; };
   return (
     <View style={{ flex: 1 }}>
       <Header title="My leads" right={<StaffTag />} />
@@ -222,6 +229,23 @@ function Leads({ nav }) {
             <View key={l} style={{ width: '33.33%', padding: 5 }}><View style={[s.card, { marginBottom: 0, padding: 10 }]}><Text style={[s.muted, { fontSize: 11.5 }]}>{l}</Text><Text style={{ fontSize: 17, fontWeight: '900', color: c }}>{v == null ? 0 : v}</Text></View></View>
           ))}
         </View>
+        <Text style={[s.h2, { marginTop: 14 }]}>Month-wise leads & incentive</Text>
+        <Card style={{ padding: 0 }}>
+          <View style={{ flexDirection: 'row', padding: 10, borderBottomWidth: 1, borderColor: C.line, backgroundColor: '#f4f6fb' }}>
+            {['Month', 'Shared', 'Approved', 'Incentive', 'Paid'].map((h, i) => <Text key={h} style={{ flex: i === 0 ? 1.3 : 1, fontSize: 11.5, fontWeight: '800', color: C.muted, textAlign: i ? 'right' : 'left' }}>{h}</Text>)}
+          </View>
+          {(showAll ? months : months.slice(0, 3)).map((m) => (
+            <View key={m.month} style={{ flexDirection: 'row', padding: 10, borderBottomWidth: 1, borderColor: C.line }}>
+              <Text style={{ flex: 1.3, fontWeight: '800' }}>{mname(m.month)}</Text>
+              <Text style={{ flex: 1, textAlign: 'right' }}>{m.shared}</Text>
+              <Text style={{ flex: 1, textAlign: 'right', color: C.green, fontWeight: '700' }}>{m.approved}</Text>
+              <Text style={{ flex: 1, textAlign: 'right', fontWeight: '700' }}>{inr(m.incentive_earned)}</Text>
+              <Text style={{ flex: 1, textAlign: 'right', color: C.blue }}>{inr(m.incentive_paid)}</Text>
+            </View>
+          ))}
+          {!months.length ? <Text style={[s.muted, { padding: 12 }]}>No leads yet.</Text> : null}
+          {months.length > 3 ? <TouchableOpacity onPress={() => setShowAll(!showAll)}><Text style={{ textAlign: 'center', padding: 10, color: C.gold, fontWeight: '800' }}>{showAll ? 'Show less' : `Show all ${months.length} months`}</Text></TouchableOpacity> : null}
+        </Card>
         <Text style={[s.h2, { marginTop: 14 }]}>Lead tracking</Text>
         {d.leads.map((l) => (
           <Card key={l.id}>

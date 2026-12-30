@@ -42,6 +42,8 @@ get('/api/content', function () {
   json_out($out);
 });
 
+get('/api/payment-info', function () { json_out(payment_info()); });
+
 get('/api/translations', function () {
   $out = ['en' => new stdClass(), 'hi' => new stdClass(), 'or' => new stdClass()];
   foreach (q('SELECT tkey, en, hi, od FROM translations') as $t) {

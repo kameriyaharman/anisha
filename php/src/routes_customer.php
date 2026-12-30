@@ -163,9 +163,14 @@ post('/api/me/applications/:id/pay', function () {
   if ($existing && $existing['status'] === 'Paid') fail(400, 'Already paid');
   $gst = round($fee * (float) or_($a['gst_pct'], 18)) / 100;
   $pid = $existing ? $existing['id'] : null;
-  if (!$pid) $pid = insert('payments', ['receipt_no' => next_receipt_no(), 'application_id' => $a['id'], 'customer_id' => user()['id'], 'amount' => $fee, 'gst' => $gst, 'total' => $fee + $gst, 'mode' => $mode, 'status' => 'Unpaid']);
-  else update('payments', $pid, ['mode' => $mode]);
-  ok(['payment_id' => $pid, 'total' => num_out($fee + $gst), 'message' => $mode === 'Pay at office' ? 'Please pay at our office or to your relationship manager. Receipt will appear here once recorded.' : 'Online payment gateway goes live in Phase 2. For now our team will share a UPI / payment link with you.']);
+  $ref = cut(trim((string) b('reference')), 80);
+  $claim = $mode === 'UPI' && $ref !== '';
+  if (!$pid) $pid = insert('payments', ['receipt_no' => next_receipt_no(), 'application_id' => $a['id'], 'customer_id' => user()['id'], 'amount' => $fee, 'gst' => $gst, 'total' => $fee + $gst, 'mode' => $mode, 'status' => $claim ? 'Pending' : 'Unpaid', 'reference' => $ref ?: null]);
+  else update('payments', $pid, $claim ? ['mode' => $mode, 'status' => 'Pending', 'reference' => $ref] : ['mode' => $mode]);
+  if ($claim) audit("Customer reported UPI payment for {$a['app_no']} (UTR $ref)", 'payment', $pid);
+  $msg = $claim ? 'Thank you! We have received your UPI reference. Our team will verify the payment and your receipt will appear here.'
+    : ($mode === 'Pay at office' ? 'Please pay at our office or to your relationship manager. Receipt will appear here once recorded.' : 'Please pay by UPI using our UPI ID / QR code, then enter the UTR / reference number so we can verify it.');
+  ok(['payment_id' => $pid, 'total' => num_out($fee + $gst), 'message' => $msg]);
 });
 
 // ---- complaints / appointments

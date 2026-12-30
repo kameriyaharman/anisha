@@ -14,7 +14,7 @@
 <body>
 <div class="topbar"><div class="wrap">
   <div class="left"><span>📞 <?= e($S['phone'] ?? '') ?></span><span>✉ <?= e($S['email'] ?? '') ?></span><span>🕘 <?= e(($S['office_hours'] ?? '') ?: 'Mon–Sat 9:30 AM – 7 PM') ?></span></div>
-  <div class="right"><a class="track" href="/track">📲 Track Application</a><a href="/app-download">📱 Download App</a><a href="/join-our-staff">🤝 Join Our Staff</a><a href="<?= $user ? '/my-account' : '/login' ?>">👤 <?= e($user ? explode(' ', $user['name'])[0] : 'Customer Login') ?></a></div>
+  <div class="right"><a class="track" href="/track">📲 Track Application</a><a href="/app-download">📱 Download App</a><a href="/pay">💳 Pay Online</a><a href="/join-our-staff">🤝 Join Our Staff</a><a href="<?= $user ? '/my-account' : '/login' ?>">👤 <?= e($user ? explode(' ', $user['name'])[0] : 'Customer Login') ?></a></div>
 </div></div>
 <header class="hdr"><div class="wrap">
   <a class="logo" href="/"><span class="lbox"><img src="/static/img/logo-af.png" alt="Anisha Financial Services"></span><span><b>ANISHA FINANCIAL SERVICES</b><small>Your Trusted Financial Partner</small></span></a>

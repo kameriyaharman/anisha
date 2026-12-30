@@ -6,6 +6,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { api, upload, saveToken, inr, fdate, BASE, openDocument } from './api';
 import { C, s, Btn, Field, Select, Check, Card, Header, Badge, Screen, Empty, Loading, ErrorText, Row, TabBar, Logo, Brand } from './ui';
 import { useT } from './i18n';
+import { PayBox, usePayInfo } from './pay';
 
 const PHONE = '8908090002';
 const WA = '918908090002';
@@ -492,10 +493,12 @@ export function Track({ nav, params }) {
 export function Payment({ nav, params }) {
   const { a } = params;
   const fee = Number(a.fee); const gst = Math.round(fee * 18) / 100;
-  const [mode, setMode] = useState('UPI'); const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState('UPI'); const [busy, setBusy] = useState(false); const [utr, setUtr] = useState('');
+  const pi = usePayInfo();
   const pay = async () => {
+    if (mode === 'UPI' && pi && (pi.upi_id || pi.qr_url) && utr.trim().length < 6) return notify('After paying, enter the UTR / reference number shown in your UPI app');
     setBusy(true);
-    try { const r = await api(`/me/applications/${a.id}/pay`, { method: 'POST', body: { mode } }); notify(r.message); nav.pop(); } catch (e) { notify(e.message); }
+    try { const r = await api(`/me/applications/${a.id}/pay`, { method: 'POST', body: { mode, reference: mode === 'UPI' ? utr.trim() : '' } }); notify(r.message); nav.pop(); } catch (e) { notify(e.message); }
     setBusy(false);
   };
   return (
@@ -508,9 +511,19 @@ export function Payment({ nav, params }) {
         {[['UPI', '📱 UPI'], ['Card / Net banking', '💳 Card / Net banking'], ['Pay at office', '🏢 Pay at office']].map(([k, l]) => (
           <TouchableOpacity key={k} onPress={() => setMode(k)} style={[s.card, { flexDirection: 'row', justifyContent: 'space-between' }, mode === k && { borderColor: C.gold, borderWidth: 2 }]}><Text style={{ fontWeight: '700' }}>{l}</Text><Text>{mode === k ? '◉' : '○'}</Text></TouchableOpacity>
         ))}
-        <Text style={{ backgroundColor: C.yellow, padding: 10, borderRadius: 10, fontSize: 12.5 }}>Only Anisha service fees are collected here. Loan EMIs / repayments are paid directly to your lender.</Text>
-        <Btn title={`Pay ${inr(fee + gst)}`} onPress={pay} loading={busy} style={{ marginTop: 16 }} />
-        <Text style={[s.muted, { textAlign: 'center', marginTop: 8 }]}>Online gateway: Phase 2 · Receipt sent on payment</Text>
+        {mode === 'UPI' ? (
+          <View>
+            <Text style={[s.h2, { marginTop: 6 }]}>1. Pay {inr(fee + gst)} by UPI</Text>
+            <PayBox p={pi} amount={fee + gst} note={a.app_no} notify={notify} />
+            {pi && (pi.upi_id || pi.qr_url) ? <>
+              <Text style={s.h2}>2. Enter UTR / reference number</Text>
+              <Field value={utr} onChangeText={setUtr} placeholder="12-digit UTR from your UPI app" autoCapitalize="characters" style={{ marginTop: 0 }} />
+            </> : null}
+          </View>
+        ) : null}
+        <Text style={{ backgroundColor: C.yellow, padding: 10, borderRadius: 10, fontSize: 12.5, marginTop: 10 }}>Only Anisha service fees are collected here. Loan EMIs / repayments are paid directly to your lender.</Text>
+        <Btn title={mode === 'UPI' ? 'I have paid — submit' : mode === 'Pay at office' ? 'Confirm — I will pay at office' : 'Request payment link'} onPress={pay} loading={busy} style={{ marginTop: 16 }} />
+        <Text style={[s.muted, { textAlign: 'center', marginTop: 8 }]}>Receipt appears here after our team verifies the payment</Text>
       </Screen>
     </View>
   );

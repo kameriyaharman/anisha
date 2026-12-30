@@ -8,10 +8,11 @@ import { LangCtx, makeT } from './src/i18n';
 import { C } from './src/ui';
 import * as Cu from './src/customer';
 import * as St from './src/staff';
+import * as Pay from './src/pay';
 
 const SCREENS = {
   Language: Cu.Language, Onboarding: Cu.Onboarding, Category: Cu.Category, Service: Cu.Service, ApplyForm: Cu.ApplyForm, ApplyDocs: Cu.ApplyDocs,
-  ApplyReview: Cu.ApplyReview, Success: Cu.Success, Track: Cu.Track, Payment: Cu.Payment, EditProfile: Cu.EditProfile, MyAppsScreen: Cu.MyAppsScreen,
+  ApplyReview: Cu.ApplyReview, Success: Cu.Success, Track: Cu.Track, Payment: Cu.Payment, PayInfo: Pay.PayInfo, EditProfile: Cu.EditProfile, MyAppsScreen: Cu.MyAppsScreen,
   MyDocs: Cu.MyDocs, ChangePassword: Cu.ChangePassword, Payments: Cu.Payments, StaffApp: St.StaffApp, AddFollowup: St.AddFollowup, ShareLead: St.ShareLead, LeadDocs: St.LeadDocs,
 };
 

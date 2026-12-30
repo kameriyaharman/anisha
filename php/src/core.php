@@ -378,3 +378,23 @@ function form_get($form, string $k) {
   if (is_object($form)) return $form->$k ?? null;
   return null;
 }
+
+// month-wise lead & incentive count (by the month the lead was shared)
+const LEAD_MONTH_COLS = "COUNT(*) AS shared,
+    SUM(status='Pending') AS pending, SUM(status IN ('Approved','Converted')) AS approved, SUM(status='Converted') AS converted, SUM(status='Rejected') AS rejected,
+    COALESCE(SUM(CASE WHEN status IN ('Approved','Converted') THEN incentive END),0) AS incentive_earned,
+    COALESCE(SUM(CASE WHEN status IN ('Approved','Converted') AND incentive_status='Paid' THEN incentive END),0) AS incentive_paid";
+function month_rows(array $rows): array {
+  return array_map(function ($r) {
+    foreach (['shared', 'pending', 'approved', 'converted', 'rejected'] as $k) $r[$k] = (int) $r[$k];
+    $r['incentive_earned'] = num_out($r['incentive_earned']); $r['incentive_paid'] = num_out($r['incentive_paid']);
+    $r['incentive_due'] = num_out((float) $r['incentive_earned'] - (float) $r['incentive_paid']);
+    return $r;
+  }, $rows);
+}
+function payment_info(): array {
+  $st = [];
+  foreach (q("SELECT skey, svalue FROM settings WHERE skey IN ('upi_id','upi_name','upi_qr','upi_qr_ver','upi_note')") as $x) $st[$x['skey']] = $x['svalue'];
+  return ['upi_id' => trim($st['upi_id'] ?? '') ?: null, 'upi_name' => trim($st['upi_name'] ?? '') ?: 'Anisha Financial Services',
+    'qr_url' => !empty($st['upi_qr']) ? '/payment-qr?v=' . ($st['upi_qr_ver'] ?? '1') : null, 'note' => trim($st['upi_note'] ?? '') ?: null];
+}

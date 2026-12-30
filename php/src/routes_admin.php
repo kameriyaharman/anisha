@@ -716,3 +716,36 @@ post('/api/admin/me/password', function () {
   audit('Changed own password', 'user', $u['id']);
   ok();
 });
+
+// =============================================================== staff leads: monthly report
+get('/api/admin/staff-leads/monthly', function () {
+  require_role('admin', 'teamlead');
+  $months = month_rows(q("SELECT DATE_FORMAT(created_at,'%Y-%m') AS month, " . LEAD_MONTH_COLS . " FROM staff_leads GROUP BY month ORDER BY month DESC LIMIT 36"));
+  $m = preg_match('/^\d{4}-\d{2}$/', (string) qs('month')) ? qs('month') : ($months[0]['month'] ?? date('Y-m'));
+  $rows = month_rows(q("SELECT u.id AS staff_id, u.code AS staff_code, u.name AS staff_name, '$m' AS month, t.* FROM
+    (SELECT staff_id AS sid, " . LEAD_MONTH_COLS . " FROM staff_leads WHERE DATE_FORMAT(created_at,'%Y-%m')=? GROUP BY staff_id) t
+    JOIN users u ON u.id=t.sid ORDER BY t.shared DESC, u.name", [$m]));
+  json_out(['month' => $m, 'months' => $months, 'rows' => $rows]);
+});
+
+// =============================================================== payment (UPI ID + QR)
+post('/api/admin/payment-qr', function () {
+  require_role('admin');
+  $file = uploaded_file();
+  if (!$file) fail(400, 'Choose the QR image');
+  if (!str_starts_with($file['mimetype'], 'image/')) fail(400, 'QR must be an image (JPG / PNG)');
+  $old = one("SELECT svalue FROM settings WHERE skey='upi_qr'");
+  $name = storage_save($file['buffer']);
+  foreach (['upi_qr' => $name, 'upi_qr_mime' => $file['mimetype'], 'upi_qr_ver' => (string) time()] as $k => $v) exec_sql('INSERT INTO settings (skey, svalue) VALUES (?,?) ON DUPLICATE KEY UPDATE svalue=VALUES(svalue)', [$k, $v]);
+  if ($old && $old['svalue']) storage_remove($old['svalue']);
+  audit('Updated payment QR', 'settings', null);
+  ok();
+});
+post('/api/admin/payment-qr/delete', function () {
+  require_role('admin');
+  $old = one("SELECT svalue FROM settings WHERE skey='upi_qr'");
+  if ($old && $old['svalue']) storage_remove($old['svalue']);
+  exec_sql("DELETE FROM settings WHERE skey IN ('upi_qr','upi_qr_mime','upi_qr_ver')");
+  audit('Removed payment QR', 'settings', null);
+  ok();
+});

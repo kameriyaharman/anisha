@@ -75,13 +75,13 @@
   // ------------------------------------------------------------------ menu / routing
   const MENU = [
     ['dashboard', '📊', 'Dashboard'], ['customers', '👥', 'Customers'], ['staff', '🧑‍💼', 'Staff'], ['join', '🤝', 'Join Our Staff'], ['roles', '🔐', 'Roles & Permissions'],
-    ['categories', '🗂', 'Service Categories'], ['services', '🧩', 'Services & Forms'], ['applications', '📂', 'Applications / Leads'], ['leads', '📥', 'Staff Leads'], ['documents', '📁', 'Documents'],
+    ['categories', '🗂', 'Service Categories'], ['services', '🧩', 'Services & Forms'], ['applications', '📂', 'Applications / Leads'], ['leads', '📥', 'Staff Leads'], ['leadmonthly', '🗓', 'Staff Monthly Report'], ['documents', '📁', 'Documents'],
     ['partners', '🤝', 'Partners'], ['lenders', '🏦', 'Lenders & DSA Codes'], ['insurance', '🛡', 'Insurance Policies'], ['filings', '🧾', 'ITR / GST Tracking'],
-    ['property', '🏠', 'Property Listings'], ['appointments', '📅', 'Appointments'], ['payments', '💳', 'Payments & Invoices'], ['commission', '💰', 'Commission'],
+    ['property', '🏠', 'Property Listings'], ['appointments', '📅', 'Appointments'], ['payments', '💳', 'Payments & Invoices'], ['upi', '📲', 'Payment UPI / QR'], ['commission', '💰', 'Commission'],
     ['notifications', '🔔', 'Notifications'], ['reports', '📈', 'Reports & Analytics'], ['complaints', '⚠', 'Complaints'], ['content', '📝', 'App Content'],
     ['languages', '🌐', 'Languages'], ['office', '🏢', 'Office Address'], ['security', '🛡', 'Privacy & Security'], ['audit', '⏱', 'Audit Logs'], ['backup', '💾', 'Backup & Restore'],
   ];
-  const LEAD_OK = ['dashboard', 'customers', 'join', 'leads', 'applications', 'documents', 'insurance', 'filings', 'property', 'appointments', 'payments', 'complaints', 'reports'];
+  const LEAD_OK = ['dashboard', 'customers', 'join', 'leads', 'leadmonthly', 'applications', 'documents', 'insurance', 'filings', 'property', 'appointments', 'payments', 'complaints', 'reports'];
   function renderMenu(cur) {
     const items = S.me.role === 'admin' ? MENU : MENU.filter((m) => LEAD_OK.includes(m[0]));
     $('#menu').innerHTML = items.map((m) => `<a data-k="${m[0]}" class="${m[0] === cur ? 'on' : ''}"><span>${m[1]}</span>${m[2]}</a>`).join('');
@@ -297,6 +297,44 @@
       <div class="fgrid"><div><label>Phone</label><input id="oP" value="${esc(s0.phone || '')}"></div><div><label>WhatsApp (with 91)</label><input id="oW" value="${esc(s0.whatsapp || '')}"></div><div class="full"><label>Email</label><input id="oE" value="${esc(s0.email || '')}"></div></div>
       <button class="btn gold" id="oS" style="margin-top:14px">Save</button></div>`;
     $('#oS').onclick = async () => { await api('/admin/settings', { method: 'PUT', body: { office_address: $('#oA').value.trim() || 'Office address (to add)', office_map_url: $('#oM').value.trim(), office_hours: $('#oT').value.trim(), phone: $('#oP').value.trim(), whatsapp: $('#oW').value.trim(), email: $('#oE').value.trim() } }); toast('Saved ✓ — live on website'); };
+  };
+
+  // ---------------------------------------------------------------- payment UPI / QR
+  V.upi = async () => {
+    const [s0, pi] = await Promise.all([api('/admin/settings'), api('/payment-info')]);
+    $('#pgSub').textContent = 'Shown on the website (/pay), in the customer app Payment screen and in the staff app';
+    view.innerHTML = `<div class="card" style="max-width:720px"><h3>📲 UPI payment details</h3>
+      <div class="fgrid"><div><label>UPI ID</label><input id="uI" value="${esc(s0.upi_id || '')}" placeholder="name@okhdfcbank"></div><div><label>Payee name (shown to customer)</label><input id="uN" value="${esc(s0.upi_name || 'Anisha Financial Services')}"></div>
+      <div class="full"><label>Note for customers (optional)</label><input id="uT" value="${esc(s0.upi_note || '')}" placeholder="e.g. Send payment screenshot on WhatsApp 89080 90002"></div></div>
+      <button class="btn gold" id="uS" style="margin-top:14px">Save UPI details</button>
+      <h3 style="margin-top:26px">QR code (scanner)</h3>
+      <div id="uQ">${pi.qr_url ? `<img src="${pi.qr_url}" style="width:200px;border:1px solid var(--line);border-radius:10px;padding:8px;background:#fff">` : '<p class="small muted">No QR uploaded yet.</p>'}</div>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center"><input type="file" id="uF" accept="image/*"><button class="btn sm" id="uU">⬆ Upload QR</button>${pi.qr_url ? '<button class="btn sm light" id="uD">Remove QR</button>' : ''}</div>
+      <p class="small muted" style="margin-top:14px">Website page: <a href="/pay" target="_blank" style="color:var(--blue)">/pay</a></p></div>`;
+    $('#uS').onclick = async () => { await api('/admin/settings', { method: 'PUT', body: { upi_id: $('#uI').value.trim(), upi_name: $('#uN').value.trim(), upi_note: $('#uT').value.trim() } }); toast('Saved ✓'); };
+    $('#uU').onclick = async () => { const f = $('#uF').files[0]; if (!f) return toast('Choose the QR image'); const fd = new FormData(); fd.append('file', f); try { await api('/admin/payment-qr', { method: 'POST', body: fd }); toast('QR uploaded ✓'); route(); } catch (e) { toast(e.message); } };
+    if ($('#uD')) $('#uD').onclick = async () => { if (!confirm('Remove the QR code?')) return; await api('/admin/payment-qr/delete', { method: 'POST' }); route(); };
+  };
+
+  // ---------------------------------------------------------------- staff monthly lead & incentive report
+  V.leadmonthly = async (m) => {
+    const d = await api('/admin/staff-leads/monthly' + (m ? '?month=' + m : ''));
+    const mname = (x) => { const [y, mo] = x.split('-'); return new Date(+y, +mo - 1, 1).toLocaleString('en-IN', { month: 'long', year: 'numeric' }); };
+    const tot = d.rows.reduce((a, r) => { ['shared', 'approved', 'converted', 'rejected', 'pending'].forEach((k) => { a[k] = (a[k] || 0) + r[k]; }); ['incentive_earned', 'incentive_paid', 'incentive_due'].forEach((k) => { a[k] = (a[k] || 0) + Number(r[k]); }); return a; }, {});
+    $('#pgSub').textContent = 'Leads shared by staff and their incentive, month by month (by the month the lead was shared)';
+    view.innerHTML = `<div class="card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><label style="margin:0">Month</label>
+        <select id="mSel" style="max-width:220px">${(d.months.length ? d.months : [{ month: d.month }]).map((x) => `<option value="${x.month}" ${x.month === d.month ? 'selected' : ''}>${mname(x.month)}</option>`).join('')}</select>
+        <button class="btn sm" id="mCsv">⬇ Download CSV</button></div>
+      <div class="kpis" style="margin-top:14px">${[['Leads shared', tot.shared || 0], ['Approved', tot.approved || 0], ['Converted', tot.converted || 0], ['Rejected', tot.rejected || 0], ['Incentive earned', inr(tot.incentive_earned || 0)], ['Incentive paid', inr(tot.incentive_paid || 0)], ['Incentive due', inr(tot.incentive_due || 0)]].map(([l, v]) => `<div class="kpi"><div class="small muted">${l}</div><b style="font-size:20px">${v}</b></div>`).join('')}</div></div>
+      <div class="card" style="padding:0;margin-top:14px">${table([['Staff', (r) => `<b>${esc(r.staff_name)}</b><div class="small muted">${esc(r.staff_code || '')}</div>`], ['Shared', 'shared'], ['Pending', 'pending'], ['Approved', 'approved'], ['Converted', 'converted'], ['Rejected', 'rejected'], ['Incentive earned', (r) => inr(r.incentive_earned)], ['Paid', (r) => inr(r.incentive_paid)], ['Due', (r) => `<b>${inr(r.incentive_due)}</b>`]], d.rows)}</div>
+      <div class="card" style="margin-top:14px"><h3>All months</h3>${table([['Month', (r) => `<a style="color:var(--blue);cursor:pointer" data-mo="${r.month}">${mname(r.month)}</a>`], ['Shared', 'shared'], ['Approved', 'approved'], ['Converted', 'converted'], ['Rejected', 'rejected'], ['Incentive earned', (r) => inr(r.incentive_earned)], ['Paid', (r) => inr(r.incentive_paid)], ['Due', (r) => inr(r.incentive_due)]], d.months)}</div>`;
+    $('#mSel').onchange = () => go('leadmonthly', $('#mSel').value);
+    $$('[data-mo]').forEach((a) => { a.onclick = () => go('leadmonthly', a.dataset.mo); });
+    $('#mCsv').onclick = () => {
+      const head = ['Month', 'Staff code', 'Staff name', 'Shared', 'Pending', 'Approved', 'Converted', 'Rejected', 'Incentive earned', 'Incentive paid', 'Incentive due'];
+      const lines = [head, ...d.rows.map((r) => [d.month, r.staff_code, r.staff_name, r.shared, r.pending, r.approved, r.converted, r.rejected, r.incentive_earned, r.incentive_paid, r.incentive_due])].map((r) => r.map((v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`).join(','));
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' })); a.download = `staff-leads-${d.month}.csv`; a.click();
+    };
   };
 
   // ---------------------------------------------------------------- customers & documents
@@ -517,7 +555,7 @@
     const rows = await api('/admin/payments?q=' + encodeURIComponent(st.q));
     $('#pgSub').textContent = 'Only service fees — no loan EMI / repayment collection';
     view.innerHTML = `<div class="toolbar"><input id="pq" placeholder="Receipt / customer / App ID" value="${esc(st.q)}"><button class="btn gold" id="pNew">+ Record payment</button></div>
-      <div class="card" style="padding:0">${table([['Receipt', (r) => `<b>${esc(r.receipt_no)}</b>${r.invoice_no ? `<div class="small muted">${esc(r.invoice_no)}</div>` : ''}`], ['Customer', 'customer_name'], ['Service', (r) => `${esc(r.service_name || '')}<div class="small muted">${esc(r.app_no || '')}</div>`], ['Fee + GST', (r) => inr(r.total, 1)], ['Received', (r) => inr(r.paid_amount, 1)], ['Mode', (r) => esc(r.mode || '—')], ['Status', (r) => statusBadge(r.status)], ['', (r) => r.invoice_no ? `<button class="btn sm" data-inv="${r.id}">Invoice</button>` : '']], rows, { onRow: (r) => formModal('Update payment ' + r.receipt_no, [{ k: 'paid_amount', l: `Total received (of ${inr(r.total, 1)})`, t: 'number' }, { k: 'mode', l: 'Mode', t: 'select', o: ['UPI', 'Cash', 'Bank', 'Card'] }, { k: 'reference', l: 'Reference / UTR', full: true }], r, async (b) => { await api('/admin/payments/' + r.id, { method: 'PUT', body: b }); route(); }) })}</div>`;
+      <div class="card" style="padding:0">${table([['Receipt', (r) => `<b>${esc(r.receipt_no)}</b>${r.invoice_no ? `<div class="small muted">${esc(r.invoice_no)}</div>` : ''}`], ['Customer', 'customer_name'], ['Service', (r) => `${esc(r.service_name || '')}<div class="small muted">${esc(r.app_no || '')}</div>`], ['Fee + GST', (r) => inr(r.total, 1)], ['Received', (r) => inr(r.paid_amount, 1)], ['Mode', (r) => `${esc(r.mode || '—')}${r.reference ? `<div class="small muted">UTR ${esc(r.reference)}</div>` : ''}`], ['Status', (r) => statusBadge(r.status)], ['', (r) => r.invoice_no ? `<button class="btn sm" data-inv="${r.id}">Invoice</button>` : '']], rows, { onRow: (r) => formModal('Update payment ' + r.receipt_no, [{ k: 'paid_amount', l: `Total received (of ${inr(r.total, 1)})`, t: 'number' }, { k: 'mode', l: 'Mode', t: 'select', o: ['UPI', 'Cash', 'Bank', 'Card'] }, { k: 'reference', l: 'Reference / UTR', full: true }], r, async (b) => { await api('/admin/payments/' + r.id, { method: 'PUT', body: b }); route(); }) })}</div>`;
     $('#pq').onkeydown = (e) => { if (e.key === 'Enter') { st.q = e.target.value; route(); } };
     $('#pNew').onclick = () => formModal('Record payment', [{ k: 'app_no', l: 'Application ID (AN1-…)', req: 1, full: true }, { k: 'amount', l: 'Service fee (₹, before GST)', t: 'number' }, { k: 'gst', l: 'GST (₹, blank = 18%)', t: 'number' }, { k: 'paid_amount', l: 'Amount received (₹)', t: 'number' }, { k: 'mode', l: 'Mode', t: 'select', o: ['UPI', 'Cash', 'Bank', 'Card'] }, { k: 'reference', l: 'Reference', full: true }], {}, async (b) => { await api('/admin/payments', { method: 'POST', body: b }); route(); });
     $$('[data-inv]').forEach((b) => { b.onclick = () => printInvoice(rows.find((x) => String(x.id) === b.dataset.inv)); });
